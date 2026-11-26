@@ -1,0 +1,65 @@
+{
+  "name": "zenwave-studio-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Offline ZenWave video studio for Windows and macOS",
+  "author": "ZenWave",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "setup": "node node_modules/electron/install.js && npm run prepare:assets",
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "dev": "npm run prepare:assets && vite --host 127.0.0.1",
+    "build": "npm run prepare:assets && tsc --noEmit && vite build",
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "verify:desktop": "node scripts/verify-desktop.mjs",
+    "verify:live": "node scripts/verify-live.mjs",
+    "package:live": "npm run build && electron-builder --dir --config.directories.output=release/live-pass",
+    "package": "npm run build && electron-builder --dir",
+    "dist:win": "npm run build && electron-builder --win zip --x64",
+    "dist:mac": "npm run build && electron-builder --mac dmg"
+  },
+  "dependencies": {
+    "ffmpeg-static": "5.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "electron": "45.1.0",
+    "electron-builder": "^26.0.12",
+    "playwright": "^1.58.0",
+    "typescript": "^6.0.0",
+    "vite": "8.3.5"
+  },
+  "build": {
+    "appId": "com.zenwave.contentstudio.desktop",
+    "productName": "ZenWave Studio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/ffmpeg*"
+    ],
+    "win": {
+      "target": "zip",
+      "signAndEditExecutable": false
+    },
+    "mac": {
+      "category": "public.app-category.video",
+      "target": "dmg"
+    }
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true,
+    "electron@45.1.0": true
+  }
+}

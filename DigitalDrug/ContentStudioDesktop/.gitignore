@@ -1,0 +1,7 @@
+node_modules/
+public/studio/
+dist/
+release/
+output/
+.vite/
+*.log

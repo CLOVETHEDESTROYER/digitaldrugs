@@ -1,0 +1,43 @@
+{
+  "packaged": true,
+  "extended": true,
+  "receipt": {
+    "schemaVersion": 1,
+    "appVersion": "0.1.0",
+    "createdAt": "2026-10-29T05:09:31.798Z",
+    "recording": {
+      "id": "abundance",
+      "title": "Abundance Mantra",
+      "fileName": "abundanceMantra.mp3",
+      "timing": "timed"
+    },
+    "settings": {
+      "visual": "zenwave-space-2",
+      "beat": "theta",
+      "beatLevel": 0.07,
+      "nature": "ocean",
+      "natureLevel": 0.15,
+      "captions": true,
+      "branding": true,
+      "shape": "portrait",
+      "quality": 720,
+      "length": "10"
+    },
+    "duration": 10,
+    "fps": 30,
+    "width": 720,
+    "height": 1280,
+    "frames": 300
+  },
+  "errors": [],
+  "checks": [
+    "library/search/selection",
+    "play/pause",
+    "shape",
+    "nature decode",
+    "captions",
+    "MP4 export",
+    "cancellation cleanup",
+    "desktop/narrow fit"
+  ]
+}

@@ -1,0 +1,5 @@
+# Studio screen reference
+
+The built-in Image Gen tool produced `studio-concept.png`. This is a design reference; application text, controls and animated visuals are implemented in code. No image generation API key or remote runtime service is required by the application.
+
+Design brief used: a complete 1536×1024 ZenWave Studio desktop editor for offline mantra video creation on Mac and Windows. Charcoal background `#111315`, panels `#191c1e`, fine `#303536` borders, off-white text, sage accent `#b6d2b1`. Neutral sans-serif interface with serif video captions. A header with the wave mark, **ZenWave Studio**, **A little space to create.**, and **Export MP4**; a searchable left recording list; centered 9:16 aurora preview with title/caption/wordmark; playback and timeline below; a right inspector for visuals, binaural and nature levels, captions, branding, video shape, quality and clip length. Flat separated sections, legible native controls, no marketing sections, fake metrics or unrelated navigation. See `verification.md` for the functional adaptations made when implementing against the real catalog and shaders.

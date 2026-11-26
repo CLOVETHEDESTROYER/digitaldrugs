@@ -1,0 +1,74 @@
+name: Cross-platform ZenWave Studio
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'DigitalDrug/ContentStudioDesktop/**'
+      - 'DigitalDrug/ContentStudio/Sources/ZenWaveStudio/Resources/**'
+      - '.github/workflows/studio-desktop.yml'
+  pull_request:
+    paths:
+      - 'DigitalDrug/ContentStudioDesktop/**'
+      - 'DigitalDrug/ContentStudio/Sources/ZenWaveStudio/Resources/**'
+      - '.github/workflows/studio-desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+            label: windows-x64
+          - os: macos-latest
+            target: mac
+            label: mac-arm64
+          - os: macos-15-intel
+            target: mac
+            label: mac-intel
+    runs-on: ${{ matrix.os }}
+    env:
+      # The upstream repo contains an unrelated folder ending in a space.
+      # Sparse checkout excludes it; this permits Git's index validation on Windows.
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.protectNTFS
+      GIT_CONFIG_VALUE_0: 'false'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ZENWAVE_QA_DIR: ${{ github.workspace }}/DigitalDrug/ContentStudioDesktop/output
+    defaults:
+      run:
+        working-directory: DigitalDrug/ContentStudioDesktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            DigitalDrug/ContentStudioDesktop
+            DigitalDrug/ContentStudio
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: DigitalDrug/ContentStudioDesktop/package-lock.json
+      - run: npm ci
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - run: npm run verify:desktop
+      - run: npm run verify:live
+      - run: npm run dist:${{ matrix.target }} -- --publish never
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zenwave-${{ matrix.label }}
+          if-no-files-found: warn
+          path: |
+            DigitalDrug/ContentStudioDesktop/release/*.zip
+            DigitalDrug/ContentStudioDesktop/release/*.dmg
+            DigitalDrug/ContentStudioDesktop/output/qa-result.json
+            DigitalDrug/ContentStudioDesktop/output/studio-*.png
+            DigitalDrug/ContentStudioDesktop/output/live-*.png
