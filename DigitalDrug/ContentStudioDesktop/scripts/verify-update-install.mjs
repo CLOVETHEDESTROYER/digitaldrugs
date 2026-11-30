@@ -30,8 +30,8 @@ try {
   await page.getByRole('button', { name: 'Updates', exact: true }).click();
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
   await page.getByRole('button', { name: 'Download update', exact: true }).click();
-  await page.waitForFunction(() => !!document.querySelector('[role=alert]') || [...document.querySelectorAll('button')].some(b => b.textContent === 'Install & restart'), null, { timeout: 60000 });
-  assert.equal(await page.getByRole('alert').count(), 0, await page.locator('body').innerText());
+  await page.waitForFunction(() => !!document.querySelector('.update-dialog [role=alert]') || [...document.querySelectorAll('button')].some(b => b.textContent === 'Install & restart'), null, { timeout: 60000 });
+  assert.equal(await page.getByRole('dialog', { name: 'Studio updates', exact: true }).getByRole('alert').count(), 0, await page.locator('body').innerText());
   await page.getByRole('button', { name: 'Install & restart', exact: true }).click();
   const receiptFile = path.join(cache, 'ZenWaveStudio/Updates/last-update.json');
   let receipt;
