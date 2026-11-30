@@ -39,3 +39,7 @@
 .release-notes { white-space: pre-wrap; font: inherit; font-size: 13px; line-height: 1.6; max-height: 32vh; overflow: auto; }
 .update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .update-dialog [role=alert] { color: #ffbfa7; }
+
+.update-dialog button { background: #26332b; color: #f1f5ee; border: 1px solid #70886a; border-radius: 6px; font: inherit; font-size: 14px; }
+.update-dialog button:hover:enabled { background: #344632; }
+.update-dialog button:disabled { opacity: .5; }
