@@ -69,7 +69,16 @@ class StoryLibrary {
       const recording = { id: 'story-' + hash, title: record.title, subtitle: record.metadata.author || record.metadata.storyMode, category: 'Stories & books', fileName: hash + '.wav', timing: record.cues.length ? 'timed' : 'none', cues: record.cues, duration, metadata: record.metadata };
       await fs.writeFile(path.join(temp, 'recording.json'), JSON.stringify(recording));
       try { await fs.rename(temp, path.join(this.root, hash)); }
-      catch (error) { if (!['EEXIST', 'ENOTEMPTY'].includes(error.code)) throw error; }
+      catch (error) {
+        // Windows reports EPERM when the identical import directory exists.
+        // Accept a duplicate only after verifying both durable files, so a real
+        // permissions failure or partial import still reaches the user.
+        if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes(error.code)) throw error;
+        try {
+          const existing = path.join(this.root, hash);
+          if (await fs.readFile(path.join(existing, 'recording.json'), 'utf8') !== JSON.stringify(recording) || !(await fs.readFile(path.join(existing, 'audio.wav'))).equals(bytes)) throw error;
+        } catch { throw error; }
+      }
       return recording;
     } finally { await fs.rm(temp, { recursive: true, force: true }); }
   }
