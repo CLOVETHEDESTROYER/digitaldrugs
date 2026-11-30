@@ -59,9 +59,22 @@ jobs:
       - run: npm run setup
       - run: npm test
       - run: npm run build
-      - run: npm run verify:desktop
-      - run: npm run verify:live
-      - run: npm run dist:${{ matrix.target }} -- --publish never
+      - name: Verify recording and LIVE rendering
+        if: matrix.target == 'win'
+        run: npm run verify:desktop && npm run verify:live
+      - name: Package Windows
+        if: matrix.target == 'win'
+        run: npm run dist:win -- --publish never
+      - name: Package Mac and check updates
+        if: matrix.target == 'mac'
+        shell: bash
+        run: |
+          npm run package -- --config.mac.identity=null --publish never
+          APP=$(find release -maxdepth 2 -name 'ZenWave Studio.app' -type d | head -1)
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --keepParent --norsrc --noextattr "$APP" "release/ZenWave-Studio-${{ matrix.label }}.zip"
+          node scripts/verify-updates.mjs --packaged
       - uses: actions/upload-artifact@v4
         if: always()
         with:
