@@ -1,6 +1,7 @@
+import { drawBeatPopup } from './beatInfo';
 import type { BreathBlock, LiveSession, Span, Timeline } from './model';
 
-export const PHASE_LABELS = { settle: 'Settle in', inhale: 'Breathe in', hold: 'Hold gently', exhale: 'Breathe out', pause: 'Pause gently', finish: 'Breathe naturally', mantra: 'Manifestation', rest: 'Let it settle', reflection: 'Reflection' };
+export const PHASE_LABELS = { settle: 'Settle in', inhale: 'Breathe in', hold: 'Hold gently', exhale: 'Breathe out', pause: 'Pause gently', finish: 'Breathe naturally', mantra: 'Manifestation', rest: 'Let it settle', reflection: 'Reflection', ambient: 'Relaxation' };
 function lines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lineHeight: number) {
   const result: string[] = []; let line = '';
   for (const word of text.split(/\s+/)) {
@@ -10,17 +11,29 @@ function lines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   if (line) result.push(line);
   result.forEach((value, i) => ctx.fillText(value, x, y + (i - (result.length - 1) / 2) * lineHeight, width));
 }
-export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Span, time: number, options: { active: boolean; natural: boolean; caption: string; session: LiveSession; finished: boolean }) {
+export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Span, time: number, options: { active: boolean; natural: boolean; caption: string; session: LiveSession; finished: boolean; popupTime?: number }) {
   const ctx = canvas.getContext('2d')!, fullWidth = canvas.width, fullHeight = canvas.height;
   const w = fullWidth * (1 - options.session.layout.right / 100), h = fullHeight * (1 - options.session.layout.bottom / 100), scale = w / 720;
   const block = timeline.session.blocks[span.block];
+  if (block.kind === 'ambient') {
+    if (options.session.beatInfo && options.active && !options.finished) drawBeatPopup(ctx, w, h, options.session.settings, options.session.ambientLevel, options.popupTime ?? time);
+    if (options.session.settings.branding) {
+      ctx.textAlign = 'center'; ctx.fillStyle = '#c8d6d0'; ctx.font = `${19 * scale}px sans-serif`;
+      ctx.fillText('Z E N W A V E', w / 2, h * .94);
+    }
+    if (options.session.guides) {
+      ctx.strokeStyle = '#f6c38c'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+      ctx.strokeRect(w * .05, h * .04, w * .9, h * .92); ctx.setLineDash([]);
+    }
+    return;
+  }
   ctx.fillStyle = 'rgba(5,12,16,.58)'; ctx.fillRect(0, 0, fullWidth, fullHeight);
   ctx.textAlign = 'center'; ctx.fillStyle = '#d8e8d4'; ctx.font = `500 ${21 * scale}px sans-serif`;
   ctx.fillText(options.session.name, w / 2, h * 0.08, w * 0.77);
   ctx.fillStyle = '#faf8f1'; ctx.font = `500 ${31 * scale}px sans-serif`;
   lines(ctx, timeline.titles[span.block], w / 2, h * 0.15, w * 0.76, 40 * scale);
   const breathing = block.kind === 'breathing';
-  if (breathing || options.natural || options.finished) {
+  if (breathing || (options.natural && block.kind !== 'story') || options.finished) {
     const progress = Math.max(0, Math.min(1, (time - span.start) / (span.end - span.start)));
     const smooth = progress * progress * (3 - 2 * progress);
     const fill = !options.active ? 0.3 : span.phase === 'inhale' ? smooth : span.phase === 'hold' ? 1 : span.phase === 'exhale' ? 1 - smooth : 0;
@@ -48,9 +61,9 @@ export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Sp
     }
   } else {
     ctx.fillStyle = '#faf8f1'; ctx.font = `${43 * scale}px Georgia, serif`;
-    lines(ctx, options.caption || (span.phase === 'rest' ? 'Let this intention settle.' : 'Make room for your intention.'), w / 2, h * 0.46, w * 0.76, 58 * scale);
+    lines(ctx, options.caption || (block.kind === 'story' ? '' : span.phase === 'rest' ? 'Let this intention settle.' : 'Make room for your intention.'), w / 2, h * 0.46, w * 0.76, 58 * scale);
     ctx.fillStyle = '#c6d8d0'; ctx.font = `${22 * scale}px sans-serif`;
-    ctx.fillText(block.kind === 'mantra' ? span.phase === 'mantra' ? `Repetition ${span.repeat} of ${block.repeats}` : 'Breathe naturally' : 'Take a moment. Share if you wish.', w / 2, h * 0.66, w * 0.80);
+    ctx.fillText(block.kind === 'story' ? '' : block.kind === 'mantra' ? span.phase === 'mantra' ? `Repetition ${span.repeat} of ${block.repeats}` : 'Breathe naturally' : 'Take a moment. Share if you wish.', w / 2, h * 0.66, w * 0.80);
   }
   ctx.fillStyle = '#c8d6d0'; ctx.font = `${19 * scale}px sans-serif`;
   const next = timeline.titles[span.block + 1] ?? (options.session.loop ? timeline.titles[0] : 'Closing');

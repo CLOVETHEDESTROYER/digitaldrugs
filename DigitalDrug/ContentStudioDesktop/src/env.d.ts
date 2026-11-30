@@ -1,8 +1,13 @@
 import type { Cue, Recording, Settings } from './core/model';
 import type { LiveCommand, LiveSession, LiveState } from './live/model';
-export type VisualPreset = { id: string; title: string; collection?: string; authorPreset: string; preset: unknown };
+export type VisualPreset = { id: string; title: string; collection?: string; authorPreset: string; preset?: unknown };
 export type ExportRequest = { recording: Recording; settings: Settings; duration: number; width: number; height: number; audio: ArrayBuffer; srt: string };
 export interface DesktopBridge {
+  update(action: 'status' | 'check' | 'download' | 'install'): Promise<{ current: string; phase: string; message: string; version: string | null; notes: string; url: string }>;
+  viewReleases(): Promise<void>;
+  storyEngine(input: Record<string, unknown>): Promise<any>;
+  exportStory(id: string): Promise<string | null>;
+  importStory(metadata?: Record<string, unknown>): Promise<Recording | null>;
   beginExport(request: ExportRequest): Promise<{ cancelled: boolean; id?: string }>;
   writeFrame(id: string, jpeg: ArrayBuffer, index: number): Promise<void>;
   finishExport(id: string): Promise<{ path: string }>;

@@ -1,0 +1,109 @@
+name: Release ZenWave Studio
+on:
+  push:
+    tags: ['zenwave-studio-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing zenwave-studio-vX.Y.Z tag to build
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: mac
+            arch: arm64
+          - os: macos-15-intel
+            target: mac
+            arch: x64
+          - os: windows-latest
+            target: win
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.protectNTFS
+      GIT_CONFIG_VALUE_0: 'false'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ZENWAVE_QA_DIR: ${{ github.workspace }}/DigitalDrug/ContentStudioDesktop/output
+    defaults:
+      run:
+        working-directory: DigitalDrug/ContentStudioDesktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          sparse-checkout: |
+            DigitalDrug/ContentStudioDesktop
+            DigitalDrug/ContentStudio
+          # The repository contains an unrelated folder with a trailing space.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: DigitalDrug/ContentStudioDesktop/package-lock.json
+      - run: npm ci
+      - run: npm run setup
+      - name: Check tag matches app version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: node -e 'if ("zenwave-studio-v" + require("./package.json").version !== process.env.RELEASE_TAG) process.exit(1)'
+      - run: npm test
+      - run: npm run build
+      - run: npm run verify:desktop
+      - run: npm run verify:live
+      - name: Package Mac ZIP
+        if: matrix.target == 'mac'
+        run: npm run dist:mac -- --${{ matrix.arch }} --config.mac.identity=null --publish never
+      - name: Verify Mac package and make portable archive
+        if: matrix.target == 'mac'
+        shell: bash
+        run: |
+          APP=$(find release -maxdepth 2 -name 'ZenWave Studio.app' -type d | head -1)
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --keepParent --norsrc --noextattr "$APP" "release/ZenWave-Studio-Mac-${{ matrix.arch }}.zip"
+          node scripts/verify-updates.mjs --packaged
+          node scripts/verify-beat-info.mjs --packaged
+          node scripts/verify-quick-relax.mjs --packaged
+          node scripts/verify-update-install.mjs
+      - name: Package Windows ZIP
+        if: matrix.target == 'win'
+        run: npm run dist:win -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-release-${{ matrix.target }}-${{ matrix.arch }}
+          path: DigitalDrug/ContentStudioDesktop/release/ZenWave-Studio-*.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-qa-${{ matrix.target }}-${{ matrix.arch }}
+          if-no-files-found: ignore
+          path: DigitalDrug/ContentStudioDesktop/output/
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: studio-release-*
+          merge-multiple: true
+          path: packages
+      - name: Create or refresh draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "ZenWave Studio ${RELEASE_TAG#zenwave-studio-v}" --notes "Quick Relax LIVE, Three.js animations, timed crossfades, binaural frequency pop-ups, story imports and app updates. Mac updates install from the app; Windows uses the portable ZIP. AI source generation requires a separately configured local story engine."
+          fi
+          gh release upload "$RELEASE_TAG" packages/*.zip --clobber

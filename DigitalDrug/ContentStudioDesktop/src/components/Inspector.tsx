@@ -1,10 +1,11 @@
+import { VisualRotationControls } from './VisualRotationControls';
 import { NATURE, type Settings } from '../core/model';
 export function Inspector({ settings, disabled, onChange }: { settings: Settings; disabled: boolean; onChange: (settings: Settings) => void }) {
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => onChange({ ...settings, [key]: value });
   return <aside className="inspector" aria-label="Video settings"><fieldset disabled={disabled}>
     <section><h2>Visual</h2><select aria-label="Visual" value={settings.visual} onChange={event => update('visual', event.target.value)}>
-      {['space', 'classic'].map(group => <optgroup key={group} label={group === 'space' ? 'ZenWave space journeys' : 'MilkDrop classics'}>{window.ZenWavePresets.filter(p => (p.collection ?? 'classic') === group).map(p => <option value={p.id} key={p.id}>{p.title}</option>)}</optgroup>)}
-    </select><p className="credit">{window.ZenWavePresets.find(p => p.id === settings.visual)?.authorPreset}</p></section>
+      {['space', 'classic', 'story'].map(group => <optgroup key={group} label={group === 'space' ? 'ZenWave space journeys' : group === 'story' ? 'Story visuals · Three.js' : 'MilkDrop classics'}>{window.ZenWavePresets.filter(p => (p.collection ?? 'classic') === group).map(p => <option value={p.id} key={p.id}>{p.title}</option>)}</optgroup>)}
+    </select><p className="credit">{window.ZenWavePresets.find(p => p.id === settings.visual)?.authorPreset}</p><VisualRotationControls settings={settings} onChange={onChange} /></section>
     <section><h2>Audio layers</h2>
       <select aria-label="Binaural beat" value={settings.beat} onChange={event => update('beat', event.target.value as Settings['beat'])}><option value="off">None</option><option value="delta">Delta · 3 Hz</option><option value="theta">Theta · 7 Hz</option><option value="alpha">Alpha · 10 Hz</option></select>
       <label className="range-label" htmlFor="beat-level">Binaural level <span>{Math.round(settings.beatLevel * 100)}%</span></label><input id="beat-level" type="range" min="0" max="0.15" step="0.01" value={settings.beatLevel} disabled={settings.beat === 'off'} onChange={event => update('beatLevel', Number(event.target.value))} />

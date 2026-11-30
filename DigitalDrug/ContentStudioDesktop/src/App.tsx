@@ -1,4 +1,6 @@
+import { loadLibrary } from './core/library';
 import { useEffect, useRef, useState } from 'react';
+import { Stories } from './components/Stories';
 import { Inspector } from './components/Inspector';
 import { Preview } from './components/Preview';
 import { RecordingLibrary } from './components/RecordingLibrary';
@@ -14,6 +16,7 @@ function initialSettings() {
   catch { return restoreSettings(null); }
 }
 function RecordingStudio({ onLive }: { onLive: () => void }) {
+  const [storiesOpen, setStoriesOpen] = useState(false);
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [selected, setSelected] = useState('abundance');
   const [settings, setSettings] = useState(initialSettings);
@@ -27,7 +30,7 @@ function RecordingStudio({ onLive }: { onLive: () => void }) {
   const recording = recordings.find(item => item.id === selected) ?? recordings[0] ?? null;
   const studio = useStudio(recording, settings, canvasRef);
   useEffect(() => {
-    fetch('./studio/catalog.json').then(response => { if (!response.ok) throw new Error('Could not load the recording library.'); return response.json(); })
+    loadLibrary()
       .then((catalog: Recording[]) => {
         if (!Array.isArray(catalog) || !catalog.length) throw new Error('The recording library is empty.');
         if (!window.ZenWavePresets?.length || !window.butterchurn) throw new Error('The offline visual engine is missing. Re-run npm run prepare:assets.');
@@ -70,7 +73,11 @@ function RecordingStudio({ onLive }: { onLive: () => void }) {
     }
   }
   return <div className="app-shell">
-    <AppHeader mode="recording" onModeChange={mode => { if (mode === 'live' && !exporting) onLive(); }}><button className="export-button" disabled={exporting || studio.loading || !studio.audio || !window.studio || !!studio.error} onClick={exportVideo}>{exporting ? 'Exporting…' : 'Export MP4'}</button></AppHeader>
+    {storiesOpen && <Stories onClose={() => setStoriesOpen(false)} onImport={item => {
+      void loadLibrary().then(setRecordings).catch(problem => setError(problem.message)); setSelected(item.id);
+      setStoriesOpen(false); setStatus('Story imported');
+    }} />}
+    <AppHeader mode="recording" onModeChange={mode => { if (mode === 'live' && !exporting) onLive(); }}><button disabled={exporting || !window.studio} onClick={() => { studio.pause(); setStoriesOpen(true); }}>Stories & books</button><button className="export-button" disabled={exporting || studio.loading || !studio.audio || !window.studio || !!studio.error} onClick={exportVideo}>{exporting ? 'Exporting…' : 'Export MP4'}</button></AppHeader>
     <div className="editor"><RecordingLibrary recordings={recordings} selected={recording?.id ?? ''} disabled={exporting} onSelect={setSelected} />
       <Preview recording={recording} settings={settings} canvasRef={canvasRef} playing={studio.playing} loading={studio.loading} time={studio.time} duration={studio.audio?.duration ?? 0} disabled={exporting} onPlay={studio.play} onPause={studio.pause} onSeek={studio.seek} status={window.studio ? status : 'Browser preview · open the desktop app to export MP4'} error={error || studio.error} progress={progress} onCancel={() => { cancelled.current = true; setStatus('Cancelling export…'); }} exported={exported} onShow={() => { void window.studio?.showExport(); }} />
       <Inspector settings={settings} disabled={exporting} onChange={setSettings} />

@@ -1,11 +1,14 @@
+import { DEFAULT_ROTATION, restoreRotation, type VisualRotation } from './visualRotation.ts';
 export type Cue = { start: number; end: number; text: string };
-export type Recording = { id: string; title: string; subtitle: string; category: string; fileName: string; timing: string; cues: Cue[] };
+export type Recording = { id: string; title: string; subtitle: string; category: string; fileName: string; timing: string; cues: Cue[]; duration?: number; metadata?: { storyMode: string; author: string; narrator: string; edition: string; rights: string; script: string; sources: string[] } };
 export type Settings = {
+  rotation: VisualRotation;
   visual: string; beat: 'off' | 'delta' | 'theta' | 'alpha'; beatLevel: number;
   nature: string; natureLevel: number; captions: boolean; branding: boolean;
   shape: 'portrait' | 'square' | 'landscape'; quality: 720 | 1080; length: 'full' | '10' | '30';
 };
 export const DEFAULT_SETTINGS: Settings = {
+  rotation: { ...DEFAULT_ROTATION, visuals: [...DEFAULT_ROTATION.visuals] },
   visual: 'zenwave-space-2', beat: 'theta', beatLevel: 0.07, nature: '', natureLevel: 0.15,
   captions: true, branding: true, shape: 'portrait', quality: 1080, length: 'full',
 };
@@ -42,9 +45,10 @@ export function subtitles(cues: Cue[], duration: number): string {
 }
 // Accept only known, bounded values from browser storage. Older snapshots fall back safely.
 export function restoreSettings(input: unknown): Settings {
-  const result = { ...DEFAULT_SETTINGS };
+  const result = { ...DEFAULT_SETTINGS, rotation: restoreRotation(null) };
   if (!input || typeof input !== 'object') return result;
   const value = input as Record<string, unknown>;
+  result.rotation = restoreRotation(value.rotation);
   if (typeof value.visual === 'string' && value.visual.length < 100) result.visual = value.visual;
   if (typeof value.beat === 'string' && Object.hasOwn(BEATS, value.beat)) result.beat = value.beat as Settings['beat'];
   if (typeof value.nature === 'string' && NATURE.some(n => n.id === value.nature)) result.nature = value.nature;

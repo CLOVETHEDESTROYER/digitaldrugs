@@ -1,3 +1,4 @@
+import { loadLibrary } from '../core/library';
 import { useEffect, useRef, useState } from 'react';
 import { LiveRuntime } from './runtime';
 import { CLOSED_STATE, type LiveSession, type LiveState } from './model';
@@ -24,12 +25,10 @@ export default function LiveOutput() {
       const current = ++generation; runtime?.dispose(); runtime = undefined;
       setMessage('Preparing your session…'); publish({ ...CLOSED_STATE, status: 'preparing', message: 'Preparing session audio and visuals…' });
       try {
-        const response = await fetch('./studio/catalog.json');
-        if (!response.ok) throw new Error('Could not load the recording catalog.');
-        const library: Recording[] = await response.json();
-        const next = await LiveRuntime.prepare(canvas.current!, session, library, nextState => { if (!disposed && generation === current) publish(nextState); });
+        const library: Recording[] = await loadLibrary();
+        const next = await LiveRuntime.prepare(canvas.current!, session, library, nextState => { if (!disposed && generation === current) { if (nextState.status === 'ready') state = nextState; else publish(nextState); } });
         if (disposed || generation !== current) { next.dispose(); return; }
-        runtime = next; setMessage('');
+        runtime = next; setMessage(''); publish(state);
       } catch (error) {
         if (disposed || generation !== current) return;
         const text = error instanceof Error ? error.message : String(error);

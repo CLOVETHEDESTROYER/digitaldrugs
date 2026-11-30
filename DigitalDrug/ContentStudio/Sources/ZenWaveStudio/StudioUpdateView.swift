@@ -120,6 +120,8 @@ final class StudioUpdateState {
 struct StudioUpdateView: View {
     @Bindable var updates: StudioUpdateState
     let onQuit: () -> Void
+    @State private var installingDesktop = false
+    @State private var desktopMessage = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("App Updates").font(.largeTitle.bold())
@@ -147,6 +149,21 @@ struct StudioUpdateView: View {
                 }
             }
             if updates.phase == .waiting { Button("Cancel waiting", action: updates.cancelWait) }
+            Divider()
+            Text("New: ZenWave Studio for LIVE").font(.headline)
+            Text("Quick Relax LIVE, Three.js scenes, timed transitions, binaural frequency pop-ups and story imports. Installs beside Content Studio; your existing history and agent jobs stay here.").font(.callout).foregroundStyle(.secondary)
+            Button(installingDesktop ? "Downloading and verifying…" : "Install & open ZenWave Studio") {
+                installingDesktop = true; desktopMessage = ""
+                Task {
+                    do {
+                        let app = try await DesktopStudioMigration.install()
+                        NSWorkspace.shared.open(app)
+                        desktopMessage = "ZenWave Studio is installed. Use Updates inside that app for future LIVE studio releases."
+                    } catch { desktopMessage = error.localizedDescription }
+                    installingDesktop = false
+                }
+            }.disabled(installingDesktop || updates.busy).buttonStyle(.borderedProminent)
+            if !desktopMessage.isEmpty { Text(desktopMessage).font(.caption).textSelection(.enabled) }
             Divider()
             Text("Installation waits for existing batches to finish and makes a history snapshot. The previous app is retained for rollback; rolling back never restores an older history database.")
                 .font(.callout).foregroundStyle(.secondary)

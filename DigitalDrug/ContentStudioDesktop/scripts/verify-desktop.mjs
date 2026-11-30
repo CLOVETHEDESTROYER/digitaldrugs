@@ -51,6 +51,7 @@ try {
   await page.getByRole('checkbox', { name: 'Captions', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'Captions', exact: true }).check();
   await page.getByRole('combobox', { name: 'Export quality', exact: true }).selectOption('720');
+  await page.getByRole('combobox', { name: 'Visual', exact: true }).selectOption('three-liquid-light');
   await page.getByRole('combobox', { name: 'Clip length', exact: true }).selectOption('10');
   await page.waitForFunction(() => !document.querySelector('.export-button').disabled, { timeout: 30000 });
   await page.getByRole('button', { name: 'Export MP4', exact: true }).click();
@@ -88,7 +89,7 @@ try {
     const all = (await readdir(path.join(output, 'qa-exports'))).sort();
     const fullHD = JSON.parse(await readFile(path.join(output, 'qa-exports', all.at(-1), 'project.json'), 'utf8'));
     assert.equal(fullHD.width, 1920); assert.equal(fullHD.height, 1080); assert.equal(fullHD.frames, 300);
-    console.log('All ten presets load; seeking to the end and replay work; 1080p landscape export completed.');
+    console.log('All catalog presets load; seeking to the end and replay work; 1080p landscape export completed.');
     await page.getByRole('combobox', { name: 'Video shape', exact: true }).selectOption('portrait');
   }
   await page.getByRole('combobox', { name: 'Nature sound', exact: true }).selectOption('');

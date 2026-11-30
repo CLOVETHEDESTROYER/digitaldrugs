@@ -8,7 +8,7 @@ const cache = new Map<string, AudioBuffer>();
 export async function decode(folder: string, file: string) {
   const key = `${folder}/${file}`;
   if (cache.has(key)) return cache.get(key)!;
-  const response = await fetch(`./studio/${folder}/${encodeURIComponent(file)}`);
+  const response = await fetch(folder === 'Audio' && /^[a-f0-9]{32}\.wav$/.test(file) ? `./library/${file}` : `./studio/${folder}/${encodeURIComponent(file)}`);
   if (!response.ok) throw new Error(`Could not load ${file}. Re-run npm run prepare:assets.`);
   const decoded = await audioContext().decodeAudioData(await response.arrayBuffer());
   if (cache.size >= 3) cache.delete(cache.keys().next().value!);

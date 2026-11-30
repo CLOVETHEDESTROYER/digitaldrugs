@@ -14,6 +14,11 @@ if (new URL(location.href).searchParams.get('view') === 'live-output') {
   });
 } else {
 contextBridge.exposeInMainWorld('studio', {
+  update: action => ipcRenderer.invoke('studio:update', action),
+  viewReleases: () => ipcRenderer.invoke('studio:releases'),
+  storyEngine: input => ipcRenderer.invoke('story:engine', input),
+  exportStory: id => ipcRenderer.invoke('story:export', id),
+  importStory: metadata => ipcRenderer.invoke('story:import', metadata),
   beginExport: request => ipcRenderer.invoke('studio:begin', request),
   writeFrame: (id, frame, index) => ipcRenderer.invoke('studio:frame', id, frame, index),
   finishExport: id => ipcRenderer.invoke('studio:finish', id),

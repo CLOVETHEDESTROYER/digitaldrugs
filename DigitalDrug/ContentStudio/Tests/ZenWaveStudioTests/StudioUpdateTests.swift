@@ -4,6 +4,21 @@ import CSQLite
 @testable import ZenWaveStudio
 
 final class StudioUpdateTests: XCTestCase {
+    func testDesktopMigrationRejectsTraversalAndForeignArchives() throws {
+        XCTAssertNoThrow(try DesktopStudioMigration.validateEntries(["ZenWave Studio.app/", "ZenWave Studio.app/Contents/Info.plist"]))
+        for name in ["../escape", "ZenWave Studio.app/../../escape", "Other.app/file", "/ZenWave Studio.app/Contents"] {
+            XCTAssertThrowsError(try DesktopStudioMigration.validateEntries([name]))
+        }
+    }
+    func testDesktopMigrationDoesNotConfuseLegacyReleases() throws {
+        XCTAssertNil(DesktopStudioMigration.select([try release("0.99.0")]))
+        let tag = "zenwave-studio-v0.3.0", name = DesktopStudioMigration.assetName
+        let base = "https://github.com/\(StudioUpdateClient.repository)/releases"
+        let payload: [String: Any] = ["tag_name": tag, "html_url": "\(base)/tag/\(tag)", "draft": false, "prerelease": false,
+            "assets": [["name": name, "state": "uploaded", "size": 1234, "digest": "sha256:" + String(repeating: "a", count: 64), "browser_download_url": "\(base)/download/\(tag)/\(name)"]]]
+        let candidate = try JSONDecoder().decode(StudioRelease.self, from: JSONSerialization.data(withJSONObject: payload))
+        XCTAssertEqual(DesktopStudioMigration.select([candidate])?.0.tag_name, tag)
+    }
     private func temporary() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("studio-update-test-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

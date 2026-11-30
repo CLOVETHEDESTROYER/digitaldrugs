@@ -8,15 +8,15 @@ function checkSession(value) {
   return json;
 }
 function checkCommand(command) {
-  if (!command || !['play', 'pause', 'toggle', 'restart', 'next', 'natural', 'narration', 'ambience', 'guides', 'layout'].includes(command.type)) throw new Error('Invalid LIVE command.');
-  if (['narration', 'guides'].includes(command.type) && typeof command.value !== 'boolean') throw new Error('Invalid LIVE switch.');
+  if (!command || !['play', 'pause', 'toggle', 'restart', 'next', 'natural', 'narration', 'beatInfo', 'ambience', 'guides', 'layout'].includes(command.type)) throw new Error('Invalid LIVE command.');
+  if (['narration', 'beatInfo', 'guides'].includes(command.type) && typeof command.value !== 'boolean') throw new Error('Invalid LIVE switch.');
   if (command.type === 'ambience' && (!Number.isFinite(command.value) || command.value < 0 || command.value > 1)) throw new Error('Invalid ambient level.');
   if (command.type === 'layout' && (!command.value || typeof command.value !== 'object' || !['right', 'bottom'].every(key => Number.isInteger(command.value[key]) && command.value[key] >= 0 && command.value[key] <= 35))) throw new Error('Use output margins between 0 and 35 percent.');
   return { type: command.type, value: command.value };
 }
 function registerLive(getMain, trustedHost) {
   let output, ready, resolveReady, rejectReady, sleepBlock, missingShortcuts = false;
-  let lastState = { status: 'closed', time: 0, duration: 0, block: 0, title: '', phase: 'Breathe naturally', countdown: 0, cycle: 0, pendingNext: false, narration: false, ambientLevel: .7, message: 'Prepare a session to open the clean output.', loopCount: 0 };
+  let lastState = { status: 'closed', time: 0, duration: 0, block: 0, title: '', phase: 'Breathe naturally', countdown: 0, cycle: 0, pendingNext: false, narration: false, beatInfo: false, ambientLevel: .7, message: 'Prepare a session to open the clean output.', loopCount: 0 };
   const shortcuts = { 'CommandOrControl+Alt+Space': 'toggle', 'CommandOrControl+Alt+N': 'next', 'CommandOrControl+Alt+B': 'natural', 'CommandOrControl+Alt+R': 'restart' };
   const sendHost = (channel, value) => { const main = getMain(); if (main && !main.isDestroyed()) main.webContents.send(channel, value); };
   const stopSleepBlock = () => { if (sleepBlock !== undefined && powerSaveBlocker.isStarted(sleepBlock)) powerSaveBlocker.stop(sleepBlock); sleepBlock = undefined; };

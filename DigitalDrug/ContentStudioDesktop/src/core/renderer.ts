@@ -1,27 +1,51 @@
 import { captionAt, type Recording, type Settings } from './model';
 import type { PreparedAudio } from './audio';
+import { visualRotationAt } from './visualRotation';
+import type { VisualPreset } from '../env';
+import { StoryVisualRenderer } from './storyVisuals';
 export type AudioLevels = { timeByteArray: Uint8Array; timeByteArrayL: Uint8Array; timeByteArrayR: Uint8Array };
 
-export class StudioRenderer {
-  readonly output: HTMLCanvasElement;
-  private gpu: HTMLCanvasElement;
+class VisualLayer {
+  readonly canvas = document.createElement('canvas');
   private gl: WebGL2RenderingContext;
+  private story?: StoryVisualRenderer;
+  private engine?: ReturnType<typeof window.butterchurn.default.createVisualizer>;
+
+  constructor(width: number, height: number, visual: VisualPreset) {
+    this.canvas.width = width; this.canvas.height = height;
+    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false });
+    if (!gl) throw new Error('WebGL 2 is unavailable. Update your graphics driver and try again.');
+    this.gl = gl;
+    try {
+      if (visual.collection === 'story') this.story = new StoryVisualRenderer(this.canvas, gl, visual.id);
+      else {
+        this.engine = window.butterchurn.default.createVisualizer(null, this.canvas, { width, height, meshWidth: 32, meshHeight: 24, pixelRatio: 1, textureRatio: 1 });
+        this.engine.loadPreset(visual.preset, 0);
+      }
+    } catch (error) { this.dispose(); throw error; }
+  }
+  render(time: number, levels: AudioLevels, delta: number) {
+    this.story?.render(time, levels.timeByteArray);
+    this.engine?.render({ elapsedTime: delta, audioLevels: levels });
+  }
+  dispose() {
+    this.story?.dispose();
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    this.canvas.width = this.canvas.height = 1;
+  }
+}
+
+export class StudioRenderer {
+  readonly output = document.createElement('canvas');
   private ctx: CanvasRenderingContext2D;
-  private engine: ReturnType<typeof window.butterchurn.default.createVisualizer>;
+  private layers = new Map<string, VisualLayer>();
   private left = new Uint8Array(1024);
   private right = new Uint8Array(1024);
   constructor(private width: number, private height: number, private recording: Recording, private settings: Settings) {
-    this.gpu = document.createElement('canvas'); this.output = document.createElement('canvas');
-    this.gpu.width = this.output.width = width; this.gpu.height = this.output.height = height;
-    const gl = this.gpu.getContext('webgl2', { alpha: false, antialias: false });
-    if (!gl) throw new Error('WebGL 2 is unavailable. Update your graphics driver and try again.');
-    this.gl = gl;
+    this.output.width = width; this.output.height = height;
     this.ctx = this.output.getContext('2d', { alpha: false })!;
-    const visual = window.ZenWavePresets.find(item => item.id === settings.visual) ?? window.ZenWavePresets[0];
-    this.engine = window.butterchurn.default.createVisualizer(null, this.gpu, { width, height, meshWidth: 32, meshHeight: 24, pixelRatio: 1, textureRatio: 1 });
-    this.engine.loadPreset(visual.preset, 0);
   }
-  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels }) {
+  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number }) {
     const offset = audio ? Math.floor(time * audio.rate) : 0;
     let leftPower = 0, rightPower = 0;
     for (let i = 0; i < 1024; i++) {
@@ -32,9 +56,31 @@ export class StudioRenderer {
       this.right[i] = Math.max(0, Math.min(255, Math.round(r * 127 + 128)));
     }
     // Pick a whole channel by power so opposite-phase stereo never cancels the analysis.
-    this.engine.render({ elapsedTime: presentation?.delta ?? 1 / 30, audioLevels: presentation?.levels ?? { timeByteArray: leftPower >= rightPower ? this.left : this.right, timeByteArrayL: this.left, timeByteArrayR: this.right } });
+    const levels = presentation?.levels ?? { timeByteArray: leftPower >= rightPower ? this.left : this.right, timeByteArrayL: this.left, timeByteArrayR: this.right };
+    const visualTime = presentation?.visualTime ?? time;
+    const catalog = window.ZenWavePresets;
+    const transition = visualRotationAt(visualTime, this.settings.visual, this.settings.rotation, catalog.map(v => v.id));
+    const required = new Set([transition.from, transition.to, ...(transition.warm ? [transition.warm] : [])]);
+    // Keep at most two GPU engines alive, including an upcoming scene's warm-up.
+    for (const [id, layer] of this.layers) {
+      if (!required.has(id)) { layer.dispose(); this.layers.delete(id); }
+    }
+    for (const id of required) {
+      let layer = this.layers.get(id);
+      if (!layer) {
+        layer = new VisualLayer(this.width, this.height, catalog.find(v => v.id === id)!);
+        this.layers.set(id, layer);
+      }
+      layer.render(visualTime, levels, presentation?.delta ?? 1 / 30);
+    }
     const ctx = this.ctx, w = this.width, h = this.height;
-    ctx.drawImage(this.gpu, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(this.layers.get(transition.from)!.canvas, 0, 0);
+    if (transition.from !== transition.to) {
+      ctx.globalAlpha = transition.blend;
+      ctx.drawImage(this.layers.get(transition.to)!.canvas, 0, 0);
+      ctx.globalAlpha = 1;
+    }
     if (presentation?.drawText === false) return this.output;
     const scale = Math.min(w / 1080, h / 1080);
     const shade = ctx.createLinearGradient(0, h * 0.60, 0, h);
@@ -63,5 +109,9 @@ export class StudioRenderer {
     }
     return this.output;
   }
-  dispose() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); this.gpu.width = this.output.width = 1; }
+  dispose() {
+    for (const layer of this.layers.values()) layer.dispose();
+    this.layers.clear();
+    this.output.width = this.output.height = 1;
+  }
 }

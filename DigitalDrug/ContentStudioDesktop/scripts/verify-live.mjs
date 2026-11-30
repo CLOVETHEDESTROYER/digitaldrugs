@@ -18,7 +18,7 @@ const watch = page => { page.on('pageerror', error => errors.push(error.message)
 const page = await app.firstWindow(); watch(page);
 let clean;
 const fixture = { ...starterSession(), loop: false, name: 'LIVE verification', blocks: [
-  { ...newBlock('breathing'), preset: 'custom', cycles: 2, inhale: 2, hold: 1, exhale: 2, pause: 1 },
+  { ...newBlock('breathing'), visual: 'three-emerald-spiral', preset: 'custom', cycles: 2, inhale: 2, hold: 1, exhale: 2, pause: 1 },
   { ...newBlock('mantra'), repeats: 2, rest: 1 }, { ...newBlock('reflection'), seconds: 5, prompt: 'A moment of gratitude.' },
 ] };
 const fixturePath = path.join(output, 'fixture.zenwave.json'), savePath = path.join(output, 'saved.zenwave.json');

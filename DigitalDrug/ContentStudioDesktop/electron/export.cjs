@@ -74,7 +74,7 @@ class ExportJob {
     await fs.rename(this.partialVideo, video);
     await fs.writeFile(path.join(this.directory, 'project.json'), JSON.stringify({
       schemaVersion: 1, appVersion: version, createdAt: new Date().toISOString(),
-      recording: { id: this.request.recording.id, title: this.request.recording.title, fileName: this.request.recording.fileName, timing: this.request.recording.timing },
+      recording: { id: this.request.recording.id, title: this.request.recording.title, fileName: this.request.recording.fileName, timing: this.request.recording.timing, metadata: this.request.recording.metadata },
       settings: this.request.settings, duration: this.request.duration, fps: 30,
       width: this.request.width, height: this.request.height, frames: this.count,
     }, null, 2));

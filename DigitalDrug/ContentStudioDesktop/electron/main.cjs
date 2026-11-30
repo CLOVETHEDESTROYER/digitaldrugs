@@ -1,10 +1,13 @@
 const { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { mkdir } = require('node:fs/promises');
+const { mkdir, mkdtemp, copyFile, writeFile, rm } = require('node:fs/promises');
 const { ExportJob } = require('./export.cjs');
 const ffmpeg = require('ffmpeg-static');
+const { StoryEngine } = require('./story-engine.cjs');
+const { StoryLibrary } = require('./library.cjs');
 const { registerLive } = require('./live.cjs');
+const { StudioUpdates } = require('./updates.cjs');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
 if (profile) app.setPath('userData', path.resolve(profile));
 
@@ -19,10 +22,42 @@ function trusted(event) {
 function owned(id) { const job = jobs.get(id); if (!job) throw new Error('Export session has expired.'); return job; }
 
 app.whenReady().then(async () => {
-  const live = registerLive(() => mainWindow, trusted);
-  protocol.handle('zenwave', request => {
+  let storyRequests = 0;
+  const trackStoryWork = async action => { if (updates.installing) throw new Error('Studio is installing an update.'); storyRequests++; try { return await action(); } finally { storyRequests--; } };
+  const library = new StoryLibrary(path.join(app.getPath('userData'), 'stories'), ffmpeg.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep));
+  ipcMain.handle('story:export', async (event, id) => { trusted(event); return trackStoryWork(async () => {
+    trusted(event);
+    const recording = (await library.list()).find(r => r.id === id);
+    if (!recording) throw new Error('Choose an imported story.');
+    const selected = await dialog.showOpenDialog(mainWindow, { title: 'Save portable story package', properties: ['openDirectory', 'createDirectory'] });
+    if (selected.canceled) return null;
+    const folder = await mkdtemp(path.join(selected.filePaths[0], 'ZenWave-story-'));
+    try {
+      await copyFile(await library.media(recording.fileName), path.join(folder, 'narration.wav'));
+      await writeFile(path.join(folder, 'story.json'), JSON.stringify({ schemaVersion: 1, title: recording.title, audio: 'narration.wav', cues: recording.cues, ...recording.metadata }, null, 2));
+      return folder;
+    } catch (error) { await rm(folder, { recursive: true, force: true }); throw error; }
+  }); });
+  const storyEngine = new StoryEngine(library);
+  ipcMain.handle('story:engine', async (event, input) => { trusted(event); if (updates.installing) throw new Error('Studio is installing an update.'); storyRequests++; try { return await storyEngine.action(input); } finally { storyRequests--; } });
+  ipcMain.handle('story:import', async (event, metadata) => { trusted(event); return trackStoryWork(async () => {
+    trusted(event);
+    const selected = await dialog.showOpenDialog(mainWindow, { title: metadata ? 'Choose narration audio' : 'Choose a story manifest', properties: ['openFile'], filters: [{ name: metadata ? 'Audio' : 'Story', extensions: metadata ? ['mp3', 'wav', 'm4a', 'flac', 'ogg'] : ['json'] }] });
+    if (selected.canceled) return null;
+    return metadata ? library.importAudio(selected.filePaths[0], metadata) : library.importManifest(selected.filePaths[0]);
+  }); });
+  const live = registerLive(() => mainWindow, event => { trusted(event); if (updates.installing) throw new Error('Studio is installing an update.'); });
+  const updates = new StudioUpdates(app, () => jobs.size > 0 || startingExport || storyRequests > 0 || ['playing', 'preparing'].includes(live.snapshot().status));
+  ipcMain.handle('studio:update', (event, action) => { trusted(event); return updates.action(action); });
+  ipcMain.handle('studio:releases', event => { trusted(event); return shell.openExternal(updates.state.url); });
+  protocol.handle('zenwave', async request => {
     const url = new URL(request.url);
     if (url.hostname !== 'studio') return new Response('Not found', { status: 404 });
+    if (url.pathname === '/library/catalog.json') return Response.json(await library.list());
+    if (url.pathname.startsWith('/library/')) {
+      try { return net.fetch(pathToFileURL(await library.media(decodeURIComponent(url.pathname.slice(9)))).toString()); }
+      catch { return new Response('Missing story audio', { status: 404 }); }
+    }
     let relative;
     try { relative = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html'; }
     catch { return new Response('Invalid path', { status: 400 }); }
@@ -32,6 +67,7 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('studio:begin', async (event, request) => {
     trusted(event);
+    if (updates.installing) throw new Error('Studio is installing an update.');
     if (jobs.size || startingExport) throw new Error('An export is already running.');
     startingExport = true;
     try {
@@ -68,6 +104,14 @@ app.whenReady().then(async () => {
       if (!jobs.size) return;
       event.preventDefault();
       Promise.all([...jobs.values()].map(job => job.cancel())).then(() => { jobs.clear(); mainWindow.destroy(); });
+    });
+    mainWindow.webContents.once('did-finish-load', async () => {
+      const confirmation = app.commandLine.getSwitchValue('confirm-update');
+      if (!confirmation) return;
+      const resolved = path.resolve(confirmation), cache = path.resolve(updates.cache);
+      if (resolved.startsWith(cache + path.sep) && path.basename(resolved) === 'launch-confirm.json') {
+        try { await library.list(); await writeFile(resolved, JSON.stringify({ success: true, version: app.getVersion() })); } catch {}
+      }
     });
     mainWindow.loadURL('zenwave://studio/index.html');
   }
