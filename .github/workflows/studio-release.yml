@@ -64,7 +64,7 @@ jobs:
         run: echo 'Hosted Mac VMs do not expose WebGL2. Visual playback/export checks run on a physical Mac; this job validates unit tests, native packaging, signatures and updates.'
       - name: Package Mac ZIP
         if: matrix.target == 'mac'
-        run: npm run dist:mac -- --${{ matrix.arch }} --config.mac.identity=null --publish never
+        run: npm run package -- --${{ matrix.arch }} --config.mac.identity=null --publish never
       - name: Verify Mac package and make portable archive
         if: matrix.target == 'mac'
         shell: bash
