@@ -3,6 +3,7 @@ name: Cross-platform ZenWave Studio
 on:
   workflow_dispatch:
   push:
+    tags-ignore: ['**']
     paths:
       - 'DigitalDrug/ContentStudioDesktop/**'
       - 'DigitalDrug/ContentStudio/Sources/ZenWaveStudio/Resources/**'

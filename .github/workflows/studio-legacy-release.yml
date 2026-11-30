@@ -1,0 +1,47 @@
+name: Release original Content Studio
+on:
+  push:
+    tags: ['content-studio-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing content-studio-vX.Y.Z tag to build
+        required: true
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    defaults:
+      run:
+        working-directory: DigitalDrug/ContentStudio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          sparse-checkout: DigitalDrug/ContentStudio
+      - name: Check version
+        run: python3 -c 'import json, os; assert "content-studio-v" + json.load(open("Sources/ZenWaveStudio/Resources/studio-update.json"))["version"] == os.environ["RELEASE_TAG"]'
+      - name: Test release selection and migration contracts
+        run: |
+          STUDIO_SOURCE=$(python3 Tools/stage-build.py)
+          swift test --package-path "$STUDIO_SOURCE" --filter 'testDesktopMigration|testReleaseSelection'
+      - name: Build universal Mac app and verify archive
+        run: |
+          Tools/build-app.sh --universal
+          mkdir -p /tmp/zenwave-bridge-check
+          ditto -x -k dist/ZenWave-Content-Studio-Mac.zip /tmp/zenwave-bridge-check
+          codesign --verify --deep --strict '/tmp/zenwave-bridge-check/ZenWave Content Studio.app'
+      - name: Upload to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "ZenWave Content Studio ${RELEASE_TAG#content-studio-v}" --notes "Adds App Updates → Install & open ZenWave Studio. Installs the new LIVE studio beside Content Studio while preserving original history, agent exchange and exports."
+          fi
+          gh release upload "$RELEASE_TAG" dist/ZenWave-Content-Studio-Mac.zip dist/ZenWave-Content-Studio-Mac.zip.sha256 --clobber
