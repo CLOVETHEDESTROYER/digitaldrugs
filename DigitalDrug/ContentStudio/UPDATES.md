@@ -63,8 +63,10 @@ Adds four original Metal styles as IDs 36–39 and four paired Butterchurn previ
 Adds eight native Metal IDs 40–47 and eight independent Butterchurn preview presets. Existing IDs 0–39 and version 1 request/history formats stay unchanged. Visual Lab starts with the Showcase collection; use independent selections for these different artworks. The earlier Space collection retains its matched-theme option.
 
 
-## New LIVE studio handoff (0.18.0)
+## New LIVE studio handoff (0.18.1)
 
 This update keeps the original Content Studio workflows and adds **App Updates → Install & open ZenWave Studio**. It downloads the matching Apple Silicon/Intel package from the separate `zenwave-studio-v` release channel, checks GitHub's size/SHA-256 digest, archive layout, app identity/version and code signature, and installs **~/Applications/ZenWave Studio.app** beside this app. If that desktop app is already installed, the button opens it; use **Updates** inside ZenWave Studio for its future releases.
 
 The new studio provides Quick Relax LIVE, local binaural/nature mixes, Three.js scenes, timed crossfades, binaural frequency/theme pop-ups and portable story imports. AI source distillation/narration needs the separate local story engine. Original history, exchange jobs, imported backgrounds, preferences and export workflows remain in Content Studio. They are not automatically converted into the newer app's project format.
+
+If a desktop 0.2.x build is already installed, the handoff upgrades that closed app, retains a previous-app copy, and preserves its profile. Desktop 0.3.0 and newer open directly and manage subsequent releases through Updates.

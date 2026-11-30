@@ -26,10 +26,15 @@ enum DesktopStudioMigration {
             throw StudioError.message("The LIVE studio archive has an unexpected layout.")
         }
     }
+    static func hasDesktopUpdater(_ version: String) throws -> Bool {
+        guard let installed = StudioVersion(version) else { throw StudioError.message("The installed ZenWave Studio version is unrecognized. Use View releases to install it manually.") }
+        return installed >= StudioVersion("0.3.0")!
+    }
     static func install() async throws -> URL {
         if FileManager.default.fileExists(atPath: target.path) {
             guard let info = NSDictionary(contentsOf: target.appendingPathComponent("Contents/Info.plist")), info["CFBundleIdentifier"] as? String == "com.zenwave.contentstudio.desktop" else { throw StudioError.message("A different app already uses ~/Applications/ZenWave Studio.app. Move it before installing.") }
-            return target // The installed desktop app manages its own future updates.
+            if try hasDesktopUpdater(info["CFBundleShortVersionString"] as? String ?? "") { return target }
+            guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.zenwave.contentstudio.desktop").isEmpty else { throw StudioError.message("Close the older ZenWave Studio app before upgrading it. Its saved sessions and stories will be preserved.") }
         }
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(StudioUpdateClient.repository)/releases?per_page=100")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept"); request.setValue("ZenWave-Content-Studio", forHTTPHeaderField: "User-Agent"); request.timeoutInterval = 30
@@ -79,7 +84,13 @@ enum DesktopStudioMigration {
             defer { try? FileManager.default.removeItem(at: incoming) }
             _ = try StudioUpdateClient.run("/usr/bin/ditto", [app.path, incoming.path])
             _ = try StudioUpdateClient.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", incoming.path])
-            try FileManager.default.moveItem(at: incoming, to: target)
+            if FileManager.default.fileExists(atPath: target.path) {
+                guard NSRunningApplication.runningApplications(withBundleIdentifier: "com.zenwave.contentstudio.desktop").isEmpty else { throw StudioError.message("Close ZenWave Studio before completing this upgrade.") }
+                let previous = target.deletingLastPathComponent().appendingPathComponent("ZenWave Studio Previous-\(UUID()).app")
+                try FileManager.default.moveItem(at: target, to: previous)
+                do { try FileManager.default.moveItem(at: incoming, to: target) }
+                catch { try? FileManager.default.moveItem(at: previous, to: target); throw error }
+            } else { try FileManager.default.moveItem(at: incoming, to: target) }
         }.value
         return target
     }

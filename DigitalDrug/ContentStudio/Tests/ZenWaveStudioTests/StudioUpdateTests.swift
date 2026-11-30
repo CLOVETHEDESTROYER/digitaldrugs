@@ -4,6 +4,12 @@ import CSQLite
 @testable import ZenWaveStudio
 
 final class StudioUpdateTests: XCTestCase {
+    func testDesktopMigrationRecognizesAppsThatNeedTheUpdaterBootstrap() throws {
+        XCTAssertFalse(try DesktopStudioMigration.hasDesktopUpdater("0.2.0"))
+        XCTAssertTrue(try DesktopStudioMigration.hasDesktopUpdater("0.3.0"))
+        XCTAssertTrue(try DesktopStudioMigration.hasDesktopUpdater("0.3.4"))
+        XCTAssertThrowsError(try DesktopStudioMigration.hasDesktopUpdater("unknown"))
+    }
     func testDesktopMigrationRejectsTraversalAndForeignArchives() throws {
         XCTAssertNoThrow(try DesktopStudioMigration.validateEntries(["ZenWave Studio.app/", "ZenWave Studio.app/Contents/Info.plist"]))
         for name in ["../escape", "ZenWave Studio.app/../../escape", "Other.app/file", "/ZenWave Studio.app/Contents"] {
