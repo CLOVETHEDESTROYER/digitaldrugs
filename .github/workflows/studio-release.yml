@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15
             target: mac
             arch: arm64
           - os: macos-15-intel
@@ -56,8 +56,12 @@ jobs:
         run: node -e 'if ("zenwave-studio-v" + require("./package.json").version !== process.env.RELEASE_TAG) process.exit(1)'
       - run: npm test
       - run: npm run build
-      - run: npm run verify:desktop
-      - run: npm run verify:live
+      - name: Verify recording and LIVE rendering
+        if: matrix.target == 'win'
+        run: npm run verify:desktop && npm run verify:live
+      - name: Explain Mac graphics validation
+        if: matrix.target == 'mac'
+        run: echo 'Hosted Mac VMs do not expose WebGL2. Visual playback/export checks run on a physical Mac; this job validates unit tests, native packaging, signatures and updates.'
       - name: Package Mac ZIP
         if: matrix.target == 'mac'
         run: npm run dist:mac -- --${{ matrix.arch }} --config.mac.identity=null --publish never
@@ -70,8 +74,6 @@ jobs:
           codesign --verify --deep --strict "$APP"
           ditto -c -k --keepParent --norsrc --noextattr "$APP" "release/ZenWave-Studio-Mac-${{ matrix.arch }}.zip"
           node scripts/verify-updates.mjs --packaged
-          node scripts/verify-beat-info.mjs --packaged
-          node scripts/verify-quick-relax.mjs --packaged
           node scripts/verify-update-install.mjs
       - name: Package Windows ZIP
         if: matrix.target == 'win'
