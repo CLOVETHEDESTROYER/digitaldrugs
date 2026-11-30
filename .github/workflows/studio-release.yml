@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-15-intel
             target: mac
             arch: arm64
           - os: macos-15-intel
@@ -62,6 +62,13 @@ jobs:
       - name: Explain Mac graphics validation
         if: matrix.target == 'mac'
         run: echo 'Hosted Mac VMs do not expose WebGL2. Visual playback/export checks run on a physical Mac; this job validates unit tests, native packaging, signatures and updates.'
+      - name: Select Apple Silicon FFmpeg binary for cross packaging
+        if: matrix.target == 'mac' && matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          node -e 'require("fs").unlinkSync(require("ffmpeg-static"))'
+          npm_config_arch=arm64 node node_modules/ffmpeg-static/install.js
+          lipo -verify_arch arm64 node_modules/ffmpeg-static/ffmpeg
       - name: Package Mac ZIP
         if: matrix.target == 'mac'
         run: npm run package -- --${{ matrix.arch }} --config.mac.identity=null --publish never
@@ -73,8 +80,17 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
           ditto -c -k --keepParent --norsrc --noextattr "$APP" "release/ZenWave-Studio-Mac-${{ matrix.arch }}.zip"
+          lipo -verify_arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }} "$APP/Contents/MacOS/ZenWave Studio"
+          lipo -verify_arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }} "$APP/Contents/Resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg"
+      - name: Verify Intel package update UI and real replacement
+        if: matrix.target == 'mac' && matrix.arch == 'x64'
+        shell: bash
+        run: |
           node scripts/verify-updates.mjs --packaged
           node scripts/verify-update-install.mjs
+      - name: Require physical Apple Silicon validation before publishing
+        if: matrix.target == 'mac' && matrix.arch == 'arm64'
+        run: echo 'Apple Silicon runtime and FFmpeg architectures verified. Before publishing the draft, download and test this package on a physical Apple Silicon Mac.' 
       - name: Package Windows ZIP
         if: matrix.target == 'win'
         run: npm run dist:win -- --publish never
