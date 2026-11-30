@@ -23,6 +23,7 @@ export default function LivePanel({ onRecording }: { onRecording: () => void }) 
   const [preparedKey, setPreparedKey] = useState('');
   const submitted = useRef('');
   const quickStart = useRef('');
+  const controlRevision = useRef(0);
   const inspector = useRef<HTMLElement>(null);
   const busy = state.status === 'preparing', running = state.status === 'playing';
   const prepared = ['ready', 'playing', 'paused', 'finished'].includes(state.status);
@@ -36,15 +37,19 @@ export default function LivePanel({ onRecording }: { onRecording: () => void }) 
     const unsubscribe = bridge.onLiveState(next => {
       setState(next);
       if (next.status === 'ready' && submitted.current) {
+        controlRevision.current = next.controlRevision ?? 0;
         setPreparedKey(submitted.current);
         if (quickStart.current === submitted.current) {
           quickStart.current = '';
           void bridge.liveCommand({ type: 'play' }).catch(problem => setError(String(problem)));
         }
       }
-      if (next.status === 'closed' || next.status === 'error') { setPreparedKey(''); quickStart.current = ''; }
+      if (next.status === 'closed' || next.status === 'error') { setPreparedKey(''); quickStart.current = ''; controlRevision.current = 0; }
       if (next.status === 'error') setError(next.message);
-      if (['ready', 'playing', 'paused', 'finished'].includes(next.status)) setSession(previous => previous.narration === next.narration && previous.ambientLevel === next.ambientLevel && previous.beatInfo === next.beatInfo ? previous : { ...previous, narration: next.narration, beatInfo: next.beatInfo, ambientLevel: next.ambientLevel });
+      if (['ready', 'playing', 'paused', 'finished'].includes(next.status) && (next.controlRevision ?? 0) >= controlRevision.current) {
+        controlRevision.current = next.controlRevision ?? 0;
+        setSession(previous => previous.narration === next.narration && previous.ambientLevel === next.ambientLevel && previous.beatInfo === next.beatInfo ? previous : { ...previous, narration: next.narration, beatInfo: next.beatInfo, ambientLevel: next.ambientLevel });
+      }
     });
     const unframe = bridge.onLiveFrame(setFrame);
     return () => { quickStart.current = ''; unsubscribe(); unframe(); void bridge.liveCommand({ type: 'pause' }); };
@@ -52,11 +57,11 @@ export default function LivePanel({ onRecording }: { onRecording: () => void }) 
   useEffect(() => { try { localStorage.setItem('zenwave.live.v1', JSON.stringify(session)); } catch { setNotice('Local storage is unavailable. Save the session to a file to keep it.'); } }, [session]);
   async function command(next: LiveCommand) {
     setError(''); setNotice('');
-    try { await window.studio?.liveCommand(next); } catch (problem) { setError(String(problem)); }
+    try { await window.studio?.liveCommand(next); } catch (problem) { if (next.controlRevision === controlRevision.current) controlRevision.current = 0; setError(String(problem)); }
   }
   async function prepare(auto = false) {
     if (!window.studio || busy || running || quickStart.current) return;
-    setError(''); setNotice(''); setFrame('');
+    setError(''); setNotice(''); setFrame(''); controlRevision.current = 0;
     try {
       const curated = window.ZenWavePresets.filter(item => item.collection === 'space' || item.collection === 'story');
       const parsed = auto ? quickRelaxSession((curated.length ? curated : window.ZenWavePresets).map(item => item.id)) : parseSession(session);
@@ -85,7 +90,7 @@ export default function LivePanel({ onRecording }: { onRecording: () => void }) 
     try { const value = await window.studio?.loadLive(); if (!value) return; const parsed = parseSession(value); setSession(parsed); setSelected(parsed.blocks[0].id); setNotice('Session loaded. Prepare it to update the output.'); setError(''); }
     catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
   }
-  const toggleNarration = (value: boolean) => { setSession(previous => ({ ...previous, narration: value })); if (prepared) void command({ type: 'narration', value }); };
+  const toggleNarration = (value: boolean) => { setSession(previous => ({ ...previous, narration: value })); if (prepared) void command({ type: 'narration', value, controlRevision: ++controlRevision.current }); };
   return <div className="app-shell live-shell"><AppHeader mode="live" onModeChange={mode => { if (mode === 'recording' && !busy) onRecording(); }}><button className="quick-relax-button" onClick={() => void prepare(true)} disabled={busy || running || !window.studio}>Quick Relax LIVE</button><button className="export-button" onClick={() => void prepare()} disabled={busy || running || !recordings.length || !window.studio}>{busy ? 'Preparing…' : 'Prepare session'}</button></AppHeader>
     <div className="live-editor">
       <aside className="live-queue-pane"><div className="live-pane-heading"><h2>Session queue</h2><span>{session.blocks.length} / 30</span></div>
@@ -113,9 +118,9 @@ export default function LivePanel({ onRecording }: { onRecording: () => void }) 
         <section><h2>Host audio</h2>{session.blocks.some(item => item.kind === 'ambient') && <label className="check"><input type="checkbox" checked={session.beatInfo} disabled={busy} onChange={event => {
           const value = event.target.checked;
           setSession(previous => ({ ...previous, beatInfo: value }));
-          if (prepared) void command({ type: 'beatInfo', value });
+          if (prepared) void command({ type: 'beatInfo', value, controlRevision: ++controlRevision.current });
         }} />Binaural pop-ups in ambient scenes</label>}<label className="check"><input type="checkbox" checked={session.narration} disabled={busy} onChange={event => toggleNarration(event.target.checked)} />Play recorded mantras</label><p className="live-note">Off leaves space for your live voice. Breathing cues are visual in this release.</p>
-          <label className="range-label" htmlFor="live-ambient">Ambient level<span>{Math.round(session.ambientLevel * 100)}%</span></label><input id="live-ambient" type="range" min="0" max="1" step=".05" value={session.ambientLevel} disabled={busy} onChange={event => { const value = Number(event.target.value); setSession(previous => ({ ...previous, ambientLevel: value })); if (prepared) void command({ type: 'ambience', value }); }} />
+          <label className="range-label" htmlFor="live-ambient">Ambient level<span>{Math.round(session.ambientLevel * 100)}%</span></label><input id="live-ambient" type="range" min="0" max="1" step=".05" value={session.ambientLevel} disabled={busy} onChange={event => { const value = Number(event.target.value); setSession(previous => ({ ...previous, ambientLevel: value })); if (prepared) void command({ type: 'ambience', value, controlRevision: ++controlRevision.current }); }} />
         </section>
         <fieldset disabled={busy || running} className="live-background"><h2>Background layers</h2><label className="live-field">Binaural beat<select value={session.settings.beat} onChange={event => settings('beat', event.target.value as Settings['beat'])}><option value="off">None</option><option value="delta">Delta · 3 Hz</option><option value="theta">Theta · 7 Hz</option><option value="alpha">Alpha · 10 Hz</option></select></label>
           <label className="live-field">Nature sound<select value={session.settings.nature} onChange={event => settings('nature', event.target.value)}>{NATURE.map(n => <option key={n.id} value={n.id}>{n.title}</option>)}</select></label>

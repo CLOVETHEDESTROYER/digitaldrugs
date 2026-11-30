@@ -46,6 +46,9 @@ try {
   await clean.screenshot({ path: path.join(output, 'frequency-popup.png') });
   const toggle = page.getByRole('checkbox', { name: 'Binaural pop-ups in ambient scenes', exact: true });
   await toggle.uncheck();
+  const stale = await page.evaluate(() => ({ ...window.liveTestState, controlRevision: 0, beatInfo: true }));
+  await app.evaluate(({ BrowserWindow }, state) => BrowserWindow.getAllWindows().find(w => !w.webContents.getURL().includes('view=live-output')).webContents.send('live:state', state), stale);
+  assert.equal(await toggle.isChecked(), false, 'A stale playback report must not undo the host selection.');
   await clean.waitForFunction(() => window.overlayTexts.length === 0);
   assert.ok(await page.getByRole('button', { name: 'Pause session', exact: true }).isEnabled());
   await toggle.check();

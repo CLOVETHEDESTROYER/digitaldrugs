@@ -68,7 +68,7 @@ jobs:
         run: |
           node -e 'require("fs").unlinkSync(require("ffmpeg-static"))'
           npm_config_arch=arm64 node node_modules/ffmpeg-static/install.js
-          lipo -verify_arch arm64 node_modules/ffmpeg-static/ffmpeg
+          lipo node_modules/ffmpeg-static/ffmpeg -verify_arch arm64
       - name: Package Mac ZIP
         if: matrix.target == 'mac'
         run: npm run package -- --${{ matrix.arch }} --config.mac.identity=null --publish never
@@ -80,8 +80,8 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
           ditto -c -k --keepParent --norsrc --noextattr "$APP" "release/ZenWave-Studio-Mac-${{ matrix.arch }}.zip"
-          lipo -verify_arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }} "$APP/Contents/MacOS/ZenWave Studio"
-          lipo -verify_arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }} "$APP/Contents/Resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg"
+          lipo "$APP/Contents/MacOS/ZenWave Studio" -verify_arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
+          lipo "$APP/Contents/Resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg" -verify_arch ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
       - name: Verify Intel package update UI and real replacement
         if: matrix.target == 'mac' && matrix.arch == 'x64'
         shell: bash

@@ -12,6 +12,7 @@ export class LiveRuntime {
   private position = 0;
   private visualPosition = 0;
   private beatInfoStartedAt = 0;
+  private controlRevision = 0;
   private visualStartedAt = 0;
   private startedAt = 0;
   private playing = false;
@@ -126,6 +127,10 @@ export class LiveRuntime {
   }
   async command(command: LiveCommand) {
     if (this.disposed) return;
+    if (command.controlRevision !== undefined) {
+      if (command.controlRevision <= this.controlRevision) return;
+      this.controlRevision = command.controlRevision;
+    }
     if (command.type === 'play') return this.play();
     if (command.type === 'toggle') return this.playing ? this.pause() : this.play();
     if (command.type === 'pause' || command.type === 'natural') return this.pause();
@@ -171,7 +176,7 @@ export class LiveRuntime {
   report(status?: LiveState['status'], message?: string) {
     const time = this.time(), span = momentAt(this.timeline, time);
     const ambient = this.timeline.session.blocks[span.block].kind === 'ambient';
-    this.publish({ status: status ?? (this.finished ? 'finished' : this.playing ? 'playing' : 'paused'), time: this.finished ? this.timeline.duration : time, duration: this.timeline.duration, block: span.block, title: this.timeline.titles[span.block], phase: this.natural ? (ambient ? 'Paused' : 'Breathe naturally') : PHASE_LABELS[span.phase], countdown: this.playing && !ambient ? Math.max(1, Math.ceil(span.end - time)) : 0, cycle: span.cycle, pendingNext: !!this.pending, narration: this.timeline.session.narration, beatInfo: this.timeline.session.beatInfo, ambientLevel: this.timeline.session.ambientLevel, message: message ?? (this.pending ? 'Next queued: finishing the current repetition or breathing cycle.' : this.playing ? 'Session running · clean output ready to capture.' : this.finished ? 'Session complete.' : ambient ? 'Relaxation paused. Resume to continue the soundscape.' : 'Breathe naturally. Resume starts breathing cycles with an inhale.'), loopCount: Math.floor(this.elapsed() / this.timeline.duration) });
+    this.publish({ controlRevision: this.controlRevision, status: status ?? (this.finished ? 'finished' : this.playing ? 'playing' : 'paused'), time: this.finished ? this.timeline.duration : time, duration: this.timeline.duration, block: span.block, title: this.timeline.titles[span.block], phase: this.natural ? (ambient ? 'Paused' : 'Breathe naturally') : PHASE_LABELS[span.phase], countdown: this.playing && !ambient ? Math.max(1, Math.ceil(span.end - time)) : 0, cycle: span.cycle, pendingNext: !!this.pending, narration: this.timeline.session.narration, beatInfo: this.timeline.session.beatInfo, ambientLevel: this.timeline.session.ambientLevel, message: message ?? (this.pending ? 'Next queued: finishing the current repetition or breathing cycle.' : this.playing ? 'Session running · clean output ready to capture.' : this.finished ? 'Session complete.' : ambient ? 'Relaxation paused. Resume to continue the soundscape.' : 'Breathe naturally. Resume starts breathing cycles with an inhale.'), loopCount: Math.floor(this.elapsed() / this.timeline.duration) });
   }
   dispose() {
     this.transport++;

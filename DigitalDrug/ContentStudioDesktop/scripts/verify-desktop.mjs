@@ -14,7 +14,7 @@ const packaged = process.argv.includes('--packaged');
 const binary = process.platform === 'win32' ? path.join(root, process.argv.includes('--live-pass') ? 'release/live-pass/win-unpacked/ZenWave Studio.exe' : 'release/win-unpacked/ZenWave Studio.exe') : require('electron');
 const profile = await mkdtemp(path.join(os.tmpdir(), 'zenwave-recording-profile-'));
 const app = await _electron.launch({
-  executablePath: packaged ? binary : require('electron'), args: [...(packaged ? [] : [root]), `--user-data-dir=${profile}`], cwd: root,
+  executablePath: process.env.ZENWAVE_PACKAGED_APP ? path.join(process.env.ZENWAVE_PACKAGED_APP, 'Contents/MacOS/ZenWave Studio') : packaged ? binary : require('electron'), args: [...(packaged ? [] : [root]), `--user-data-dir=${profile}`], cwd: root,
   env: process.env,
   timeout: 30000,
 });

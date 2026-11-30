@@ -12,7 +12,7 @@ await mkdir(output, { recursive: true });
 const profile = await mkdtemp(path.join(os.tmpdir(), 'zenwave-live-profile-'));
 const packaged = process.argv.includes('--packaged');
 const executablePath = packaged ? path.join(root, 'release/live-pass/win-unpacked/ZenWave Studio.exe') : require('electron');
-const app = await _electron.launch({ executablePath, args: [...(packaged ? [] : [root]), `--user-data-dir=${profile}`], cwd: root, timeout: 30000 });
+const app = await _electron.launch({ executablePath: process.env.ZENWAVE_PACKAGED_APP ? path.join(process.env.ZENWAVE_PACKAGED_APP, 'Contents/MacOS/ZenWave Studio') : executablePath, args: [...(packaged ? [] : [root]), `--user-data-dir=${profile}`], cwd: root, timeout: 30000 });
 const errors = [];
 const watch = page => { page.on('pageerror', error => errors.push(error.message)); page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); }); };
 const page = await app.firstWindow(); watch(page);
