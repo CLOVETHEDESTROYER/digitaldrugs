@@ -21,11 +21,11 @@ export function StudioUpdates() {
     {error && <p role="alert">{error}</p>}
     <div className="update-actions">
       <button disabled={busy} onClick={() => void act('check')}>Check for updates</button>
-      {state?.phase === 'available' && <button disabled={busy} onClick={() => void act('download')}>Download update</button>}
-      {state?.phase === 'prepared' && <button disabled={busy} onClick={() => void act('install')}>Install &amp; restart</button>}
+      {state?.canInstall && state.phase === 'available' && <button disabled={busy} onClick={() => void act('download')}>Download update</button>}
+      {state?.canInstall && state.phase === 'prepared' && <button disabled={busy} onClick={() => void act('install')}>Install &amp; restart</button>}
       <button disabled={busy} onClick={() => void window.studio?.viewReleases()}>View releases</button>
       <button disabled={busy} onClick={() => setOpen(false)}>Close</button>
     </div>
-    <p className="live-note">Updates keep your saved sessions and imported stories. Installation restarts the studio and keeps a copy of the previous app. Pause LIVE and finish exports first.</p>
+    <p className="live-note">{state?.platform === 'win32' ? 'Windows updates are installed manually. Open View releases and download the Windows x64 ZIP. Close the studio before replacing the application folder. Saved sessions and imported stories live separately from the app.' : state?.canInstall ? 'Updates keep your saved sessions and imported stories. Installation restarts the studio and keeps a copy of the previous app. Pause LIVE and finish exports first.' : 'Use a packaged studio to install updates. View releases contains the available downloads.'}</p>
   </section></div>}</>;
 }

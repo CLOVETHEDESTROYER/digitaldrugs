@@ -1,3 +1,5 @@
+import { drawBrand } from './branding';
+import { BrandVisualRenderer } from './BrandVisualRenderer';
 import { captionAt, type Recording, type Settings } from './model';
 import type { PreparedAudio } from './audio';
 import { visualRotationAt } from './visualRotation';
@@ -8,16 +10,17 @@ export type AudioLevels = { timeByteArray: Uint8Array; timeByteArrayL: Uint8Arra
 class VisualLayer {
   readonly canvas = document.createElement('canvas');
   private gl: WebGL2RenderingContext;
-  private story?: StoryVisualRenderer;
+  private story?: StoryVisualRenderer | BrandVisualRenderer;
   private engine?: ReturnType<typeof window.butterchurn.default.createVisualizer>;
 
   constructor(width: number, height: number, visual: VisualPreset) {
     this.canvas.width = width; this.canvas.height = height;
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false });
+    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: visual.collection === 'brand' });
     if (!gl) throw new Error('WebGL 2 is unavailable. Update your graphics driver and try again.');
     this.gl = gl;
     try {
-      if (visual.collection === 'story') this.story = new StoryVisualRenderer(this.canvas, gl, visual.id);
+      if (visual.collection === 'brand') this.story = new BrandVisualRenderer(this.canvas, gl);
+      else if (visual.collection === 'story' || visual.collection === 'sacred') this.story = new StoryVisualRenderer(this.canvas, gl, visual.id);
       else {
         this.engine = window.butterchurn.default.createVisualizer(null, this.canvas, { width, height, meshWidth: 32, meshHeight: 24, pixelRatio: 1, textureRatio: 1 });
         this.engine.loadPreset(visual.preset, 0);
@@ -104,8 +107,7 @@ export class StudioRenderer {
       ctx.shadowBlur = 0;
     }
     if (this.settings.branding) {
-      ctx.font = `${27 * scale}px sans-serif`;
-      ctx.fillText('Z E N W A V E', w / 2, h * 0.94);
+      drawBrand(ctx,w,h);
     }
     return this.output;
   }

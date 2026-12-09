@@ -29,7 +29,7 @@ class StudioUpdates {
   constructor(app, busy) {
     this.app = app; this.busy = busy; this.available = null; this.prepared = null; this.locked = false; this.installing = false;
     this.cache = path.join(app.getPath('cache'), 'ZenWaveStudio', 'Updates');
-    this.state = { current: app.getVersion(), phase: 'idle', message: 'Check for a new studio release.', version: null, notes: '', url: RELEASES };
+    this.state = { current: app.getVersion(), platform: process.platform, canInstall: process.platform === 'darwin' && !!app.isPackaged, phase: 'idle', message: 'Check for a new studio release.', version: null, notes: '', url: RELEASES };
   }
   async action(action) {
     if (action === 'status') return this.state;
@@ -42,7 +42,7 @@ class StudioUpdates {
         if (!response.ok) throw new Error('Could not check GitHub releases. Try again later.');
         this.available = selectRelease(await response.json(), this.app.getVersion(), process.arch, process.platform);
         this.prepared = null;
-        this.state = { ...this.state, phase: this.available ? 'available' : 'idle', version: this.available?.version ?? null, notes: this.available?.notes ?? '', message: this.available ? 'An update is available. Downloading keeps playback running.' : 'You have the latest published studio release.', url: this.available?.url ?? RELEASES };
+        this.state = { ...this.state, phase: this.available ? 'available' : 'idle', version: this.available?.version ?? null, notes: this.available?.notes ?? '', message: this.available ? (this.state.canInstall ? 'An update is available. Downloading keeps playback running.' : 'An update is available. Open View releases to download the application for this computer.') : 'You have the latest published studio release.', url: this.available?.url ?? RELEASES };
       } else if (action === 'download') {
         if (!this.available) throw new Error('Check for an update first.');
         if (process.platform !== 'darwin') throw new Error('Use View releases to download and replace the Windows application folder.');

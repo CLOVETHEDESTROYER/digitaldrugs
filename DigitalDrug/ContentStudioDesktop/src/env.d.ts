@@ -1,13 +1,20 @@
 import type { Cue, Recording, Settings } from './core/model';
 import type { LiveCommand, LiveSession, LiveState } from './live/model';
 export type VisualPreset = { id: string; title: string; collection?: string; authorPreset: string; preset?: unknown };
-export type ExportRequest = { recording: Recording; settings: Settings; duration: number; width: number; height: number; audio: ArrayBuffer; srt: string };
+export type ExportRequest = { recording: Recording; settings: Settings | Record<string, unknown>; duration: number; width: number; height: number; fps?: 30 | 60; encoder?: 'cpu' | 'gpu'; useBatchFolder?: boolean; audio: ArrayBuffer; srt: string; postText?: string };
 export interface DesktopBridge {
-  update(action: 'status' | 'check' | 'download' | 'install'): Promise<{ current: string; phase: string; message: string; version: string | null; notes: string; url: string }>;
+  appInfo(): Promise<{ version: string; platform: string }>;
+  ready(): void;
+  recover(action: 'reload' | 'logs' | 'render-failed'): Promise<void>;
+  update(action: 'status' | 'check' | 'download' | 'install'): Promise<{ current: string; platform: string; canInstall: boolean; phase: string; message: string; version: string | null; notes: string; url: string }>;
   viewReleases(): Promise<void>;
   storyEngine(input: Record<string, unknown>): Promise<any>;
+  generateShortScript(input: Record<string, unknown>): Promise<{ raw: string }>;
+  generateShortVoice(input: Record<string, unknown>): Promise<Recording>;
+  generateShortImage(input: Record<string, unknown>): Promise<{ dataUrl: string }>;
   exportStory(id: string): Promise<string | null>;
   importStory(metadata?: Record<string, unknown>): Promise<Recording | null>;
+  pickExportFolder(): Promise<{ cancelled: boolean; folder?: string }>;
   beginExport(request: ExportRequest): Promise<{ cancelled: boolean; id?: string }>;
   writeFrame(id: string, jpeg: ArrayBuffer, index: number): Promise<void>;
   finishExport(id: string): Promise<{ path: string }>;

@@ -1,5 +1,12 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StudioUpdates } from './StudioUpdates';
-export function AppHeader({ mode, onModeChange, children }: { mode: 'recording' | 'live'; onModeChange: (mode: 'recording' | 'live') => void; children?: ReactNode }) {
-  return <header className="app-header"><div className="identity"><svg className="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M4 25c10 0 10-8 20-3s10 3 20-1M5 33c10 0 10-8 20-3s10 3 18-1"/></svg><strong>ZenWave Studio</strong></div><nav className="mode-switch" aria-label="Studio mode"><button aria-pressed={mode === 'recording'} onClick={() => onModeChange('recording')}>Recordings</button><button aria-pressed={mode === 'live'} onClick={() => onModeChange('live')}>Live sessions</button></nav><div className="header-action"><StudioUpdates />{children}</div></header>;
+export type StudioMode = 'recording' | 'live' | 'shorts';
+export function AppHeader({ mode, onModeChange, children }: { mode: StudioMode; onModeChange: (mode: StudioMode) => void; children?: ReactNode }) {
+  const [version, setVersion] = useState('');
+  useEffect(() => {
+    let active = true;
+    void window.studio?.appInfo().then(info => { if (active) setVersion(info.version); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  return <header className="app-header"><div className="identity"><img className="logo brand-logo" src="./studio/Brand/zenwave-triangle.png" alt="ZenWave triangle logo" /><div><strong>ZenWave Studio</strong>{version && <small className="studio-version">Version {version}</small>}</div></div><nav className="mode-switch" aria-label="Studio mode"><button aria-pressed={mode === 'recording'} onClick={() => onModeChange('recording')}>Recordings</button><button aria-pressed={mode === 'live'} onClick={() => onModeChange('live')}>Live sessions</button><button aria-pressed={mode === 'shorts'} onClick={() => onModeChange('shorts')}>Shorts studio</button></nav><div className="header-action"><StudioUpdates />{children}</div></header>;
 }

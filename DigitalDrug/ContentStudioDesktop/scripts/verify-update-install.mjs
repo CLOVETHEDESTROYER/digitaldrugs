@@ -8,7 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url), { _electron } = require('playwright'), run = promisify(execFile);
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const version = JSON.parse(await readFile(path.join(root, 'package.json'))).version;
 const folder = await realpath(await mkdtemp(path.join(os.tmpdir(), 'zenwave-real-update-')));
 const source = process.env.ZENWAVE_PACKAGED_APP ?? path.join(root, 'release', process.arch === 'arm64' ? 'mac-arm64' : 'mac', 'ZenWave Studio.app');

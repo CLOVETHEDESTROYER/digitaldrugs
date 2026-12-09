@@ -9,7 +9,7 @@ test('quick relaxation creates an ambient-only, looping session without voice me
   assert.equal(session.loop, true);
   assert.equal(session.narration, false);
   assert.equal(session.guides, false);
-  assert.equal(session.settings.branding, false);
+  assert.equal(session.settings.branding, true);
   assert.equal(session.blocks[0].kind, 'ambient');
   assert.ok(NATURE.some(n => n.id === session.settings.nature && n.file));
   assert.ok(['delta', 'theta', 'alpha'].includes(session.settings.beat));

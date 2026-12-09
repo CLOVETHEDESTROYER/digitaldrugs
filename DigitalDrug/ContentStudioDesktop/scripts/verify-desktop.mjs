@@ -10,11 +10,11 @@ const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const output = process.env.ZENWAVE_QA_DIR ?? path.join(root, 'output');
 await mkdir(output, { recursive: true });
 const errors = [];
-const packaged = process.argv.includes('--packaged');
+const packaged = process.argv.includes('--packaged') || !!process.env.ZENWAVE_WINDOWS_EXE;
 const binary = process.platform === 'win32' ? path.join(root, process.argv.includes('--live-pass') ? 'release/live-pass/win-unpacked/ZenWave Studio.exe' : 'release/win-unpacked/ZenWave Studio.exe') : require('electron');
 const profile = await mkdtemp(path.join(os.tmpdir(), 'zenwave-recording-profile-'));
 const app = await _electron.launch({
-  executablePath: process.env.ZENWAVE_PACKAGED_APP ? path.join(process.env.ZENWAVE_PACKAGED_APP, 'Contents/MacOS/ZenWave Studio') : packaged ? binary : require('electron'), args: [...(packaged ? [] : [root]), `--user-data-dir=${profile}`], cwd: root,
+  executablePath: process.env.ZENWAVE_WINDOWS_EXE ?? (process.env.ZENWAVE_PACKAGED_APP ? path.join(process.env.ZENWAVE_PACKAGED_APP, 'Contents/MacOS/ZenWave Studio') : packaged ? binary : require('electron')), args: [...(packaged ? [] : [root]), `--user-data-dir=${profile}`], cwd: root,
   env: process.env,
   timeout: 30000,
 });
@@ -51,7 +51,8 @@ try {
   await page.getByRole('checkbox', { name: 'Captions', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'Captions', exact: true }).check();
   await page.getByRole('combobox', { name: 'Export quality', exact: true }).selectOption('720');
-  await page.getByRole('combobox', { name: 'Visual', exact: true }).selectOption('three-liquid-light');
+  await page.getByRole('combobox', { name: 'Visual', exact: true }).selectOption(process.argv.includes('--brand') ? 'zenwave-brand-signal' : 'three-liquid-light');
+  if (process.argv.includes('--brand')) await page.screenshot({path:path.join(output,'brand-recording.png')});
   await page.getByRole('combobox', { name: 'Clip length', exact: true }).selectOption('10');
   await page.waitForFunction(() => !document.querySelector('.export-button').disabled, { timeout: 30000 });
   await page.getByRole('button', { name: 'Export MP4', exact: true }).click();

@@ -6,7 +6,7 @@ import os from 'node:os';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 const { _electron } = require('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const folder = await mkdtemp(path.join(os.tmpdir(), 'zenwave-updates-qa-'));
 const packaged = process.argv.includes('--packaged');
 const executable = packaged ? path.join(root, 'release', process.platform === 'darwin' ? 'mac-' + (process.arch === 'x64' ? '' : process.arch) + '/ZenWave Studio.app/Contents/MacOS/ZenWave Studio' : 'win-unpacked/ZenWave Studio.exe') : require('electron');

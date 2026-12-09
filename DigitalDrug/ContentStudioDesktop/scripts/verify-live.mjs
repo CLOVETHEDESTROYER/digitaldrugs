@@ -51,7 +51,12 @@ try {
   await page.getByText('Session saved.', { exact: true }).waitFor();
   assert.deepEqual(JSON.parse(await readFile(savePath, 'utf8')), fixture);
   await prepare();
-  assert.equal(await app.evaluate(({ globalShortcut }) => ['CommandOrControl+Alt+Space', 'CommandOrControl+Alt+N', 'CommandOrControl+Alt+B', 'CommandOrControl+Alt+R'].every(key => globalShortcut.isRegistered(key))), true);
+  const shortcutsRegistered = await app.evaluate(({ globalShortcut }) => ['CommandOrControl+Alt+Space', 'CommandOrControl+Alt+N', 'CommandOrControl+Alt+B', 'CommandOrControl+Alt+R'].every(key => globalShortcut.isRegistered(key)));
+  if (process.env.CI) assert.equal(shortcutsRegistered, true);
+  if (!shortcutsRegistered) {
+    await page.getByText(/Some global hotkeys are unavailable; use the host buttons/).waitFor();
+    console.log('Another desktop app owns a hotkey; the host-button fallback is visible.');
+  }
   assert.equal(await clean.locator('button,input,select').count(), 0);
   assert.equal(await clean.evaluate(() => !!window.studio), false);
   assert.equal(await page.evaluate(() => !!window.liveOutput), false);

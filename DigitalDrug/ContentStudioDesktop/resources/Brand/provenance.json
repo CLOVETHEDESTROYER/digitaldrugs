@@ -1,0 +1,11 @@
+{
+  "source": "zenwave-signal-ritual/blender/zenwave-logo-hero-flow.blend",
+  "sourceSha256": "0180c2f7c358101c12d70ca3d0e2363672baf9b63cd74d20623ebe6c2bc7da2b",
+  "websiteMark": "zenwave-signal-ritual/dist/assets/zenwave-blender-logo.png",
+  "meshCount": 1,
+  "vertices": 125592,
+  "profileLoops": 90,
+  "depth": 1.612,
+  "rimRadius": 0.006,
+  "note": "Clean planar outline projected from original website mesh, smoothed and extruded to constant depth with rounded rims. Flat parallel front/rear caps and straight sidewalls replace remeshed surface noise."
+}

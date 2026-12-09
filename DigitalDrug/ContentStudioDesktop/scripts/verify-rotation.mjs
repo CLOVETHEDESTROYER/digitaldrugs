@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { starterSession, newBlock } from '../src/live/model.ts';
 const require = createRequire(import.meta.url);
 const { _electron } = require('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const folder = await mkdtemp(path.join(os.tmpdir(), 'zenwave-rotation-qa-'));
 const output = process.env.ZENWAVE_QA_DIR ?? folder;
 await mkdir(output, { recursive: true });

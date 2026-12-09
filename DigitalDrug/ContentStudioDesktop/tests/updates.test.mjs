@@ -30,6 +30,14 @@ test('install is blocked during LIVE and exports', async () => {
   const updater = new StudioUpdates(app, () => true); updater.prepared = {};
   await assert.rejects(updater.action('install'), /Pause LIVE/); assert.equal(updater.installing, false);
 });
+test('update capabilities describe the actual platform and packaged installation', async () => {
+  for (const packaged of [false, true]) {
+    const updater = new StudioUpdates({ getPath: () => os.tmpdir(), getVersion: () => '0.3.6', isPackaged: packaged }, () => false);
+    const state = await updater.action('status');
+    assert.equal(state.platform, process.platform);
+    assert.equal(state.canInstall, process.platform === 'darwin' && packaged);
+  }
+});
 for (const fail of [false, true]) test(fail ? 'failed startup restores the previous bundle' : 'confirmed startup retains previous bundle and saves receipt', async () => {
   const folder = await mkdtemp(path.join(os.tmpdir(), 'zenwave-update-transaction-'));
   try {

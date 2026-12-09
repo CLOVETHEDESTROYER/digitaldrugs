@@ -1,3 +1,5 @@
+import { defaultChakraJourney, parseChakraJourney, type ChakraJourney } from './chakraJourney.ts';
+import { defaultNatureRotation, defaultChakraCues, defaultMantraSchedule, parseNatureRotation, parseChakraCues, parseMantraSchedule, type NatureRotation, type ChakraCues, type MantraSchedule } from './soundPlan.ts';
 import { DEFAULT_SETTINGS, restoreSettings, type Recording, type Settings } from '../core/model.ts';
 
 export const RHYTHMS = {
@@ -14,12 +16,12 @@ export type ReflectionBlock = Base & { kind: 'reflection'; prompt: string; secon
 export type StoryBlock = Omit<MantraBlock, 'kind'> & { kind: 'story' };
 export type AmbientBlock = Base & { kind: 'ambient'; seconds: number };
 export type LiveBlock = MantraBlock | StoryBlock | BreathBlock | ReflectionBlock | AmbientBlock;
-export type LiveSession = { schemaVersion: 1; name: string; loop: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; guides: boolean; layout: { right: number; bottom: number }; settings: Settings; blocks: LiveBlock[] };
+export type LiveSession = { chakraJourney: ChakraJourney; natureRotation: NatureRotation; chakraCues: ChakraCues; mantraSchedule: MantraSchedule; schemaVersion: 1; name: string; loop: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; guides: boolean; layout: { right: number; bottom: number }; settings: Settings; blocks: LiveBlock[] };
 export type Phase = 'settle' | 'inhale' | 'hold' | 'exhale' | 'pause' | 'finish' | 'mantra' | 'rest' | 'reflection' | 'ambient';
 export type Span = { start: number; end: number; block: number; phase: Phase; cycle: number; cycleStart: number; cycleEnd: number; repeat: number };
 export type Timeline = { session: LiveSession; spans: Span[]; starts: number[]; duration: number; titles: string[] };
 export type LiveCommand = ({ type: 'play' | 'pause' | 'toggle' | 'restart' | 'next' | 'natural' } | { type: 'beatInfo'; value: boolean } | { type: 'narration'; value: boolean } | { type: 'ambience'; value: number } | { type: 'guides'; value: boolean } | { type: 'layout'; value: { right: number; bottom: number } }) & { controlRevision?: number };
-export type LiveState = { controlRevision: number; status: 'closed' | 'preparing' | 'ready' | 'playing' | 'paused' | 'finished' | 'error'; time: number; duration: number; block: number; title: string; phase: string; countdown: number; cycle: number; pendingNext: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; message: string; loopCount: number };
+export type LiveState = { chakra?: string; chakraStep?: number; nature?: string; nextNature?: string; natureChangeIn?: number; natureTransition?: boolean; chakraNextIn?: number; mantraNextIn?: number; controlRevision: number; status: 'closed' | 'preparing' | 'ready' | 'playing' | 'paused' | 'finished' | 'error'; time: number; duration: number; block: number; title: string; phase: string; countdown: number; cycle: number; pendingNext: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; message: string; loopCount: number };
 export const CLOSED_STATE: LiveState = { controlRevision: 0, status: 'closed', time: 0, duration: 0, block: 0, title: '', phase: 'Breathe naturally', countdown: 0, cycle: 0, pendingNext: false, narration: false, beatInfo: false, ambientLevel: 0.7, message: 'Prepare a session to open the clean output.', loopCount: 0 };
 const uid = () => crypto.randomUUID();
 export function newBlock(kind: LiveBlock['kind'], recordingId = 'abundance', visual = kind === 'breathing' ? 'zenwave-space-4' : DEFAULT_SETTINGS.visual): LiveBlock {
@@ -30,7 +32,7 @@ export function newBlock(kind: LiveBlock['kind'], recordingId = 'abundance', vis
   return { id: uid(), kind, visual, preset: 'equal', cycles: 6, inhale: 4, hold: 0, exhale: 4, pause: 0 };
 }
 export function starterSession(): LiveSession {
-  return { schemaVersion: 1, name: 'Breathe & manifest', loop: true, narration: false, beatInfo: false, ambientLevel: 0.7, guides: false, layout: { right: 8, bottom: 12 },
+  return { chakraJourney: defaultChakraJourney(), natureRotation: defaultNatureRotation(), chakraCues: defaultChakraCues(), mantraSchedule: defaultMantraSchedule(), schemaVersion: 1, name: 'Breathe & manifest', loop: true, narration: false, beatInfo: false, ambientLevel: 0.7, guides: false, layout: { right: 8, bottom: 12 },
     settings: { ...DEFAULT_SETTINGS, length: 'full', shape: 'portrait' },
     blocks: [newBlock('breathing'), newBlock('mantra'), newBlock('reflection'), newBlock('mantra', 'love')],
   };
@@ -69,7 +71,10 @@ export function parseSession(input: unknown): LiveSession {
   if (new Set(blocks.map(b => b.id)).size !== blocks.length) throw new Error('Session block IDs must be unique.');
   const layout = raw.layout as Record<string, unknown> | undefined;
   if (layout !== undefined && (!layout || typeof layout !== 'object')) throw new Error('Invalid output margins.');
-  return { schemaVersion: 1, name: text(raw.name, 100), loop: boolean(raw.loop), narration: boolean(raw.narration), beatInfo: raw.beatInfo === undefined ? false : boolean(raw.beatInfo), guides: boolean(raw.guides), layout: layout ? { right: number(layout.right, 0, 35), bottom: number(layout.bottom, 0, 35) } : { right: 8, bottom: 12 }, ambientLevel: number(raw.ambientLevel, 0, 1, false), settings: { ...settings, length: 'full', shape: 'portrait' }, blocks };
+  const chakraJourney = parseChakraJourney(raw.chakraJourney), chakraCues = parseChakraCues(raw.chakraCues);
+  if (chakraJourney.enabled && (!chakraCues.enabled || !chakraCues.atStart || chakraCues.sounds.length !== 7 || chakraCues.interval < 20 || chakraCues.interval > 180 || settings.rotation.enabled)) throw new Error('Chakra Journey needs all seven chakra sounds at session start, 20–180 seconds per chakra, and animation rotation off.');
+  if (chakraJourney.enabled && chakraJourney.mode === 'guided' && (blocks.length !== 1 || blocks[0].kind !== 'ambient' || blocks[0].seconds !== 1200)) throw new Error('The guided ritual needs its single 20-minute ambient block. Choose the Guided ritual mode again to restore it.');
+  return { chakraJourney, natureRotation: parseNatureRotation(raw.natureRotation), chakraCues, mantraSchedule: parseMantraSchedule(raw.mantraSchedule), schemaVersion: 1, name: text(raw.name, 100), loop: boolean(raw.loop), narration: boolean(raw.narration), beatInfo: raw.beatInfo === undefined ? false : boolean(raw.beatInfo), guides: boolean(raw.guides), layout: layout ? { right: number(layout.right, 0, 35), bottom: number(layout.bottom, 0, 35) } : { right: 8, bottom: 12 }, ambientLevel: number(raw.ambientLevel, 0, 1, false), settings: { ...settings, length: 'full', shape: 'portrait' }, blocks };
 }
 export function blockTitle(block: LiveBlock, recordings: Recording[]) {
   return block.kind === 'ambient' ? 'Ambient soundscape' : (block.kind === 'mantra' || block.kind === 'story') ? recordings.find(r => r.id === block.recordingId)?.title ?? 'Missing recording' : block.kind === 'reflection' ? 'Reflection' : RHYTHMS[block.preset].title;

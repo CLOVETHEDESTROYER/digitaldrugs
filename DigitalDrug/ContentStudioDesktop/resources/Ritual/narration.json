@@ -1,0 +1,170 @@
+{
+  "narrator": "Kyana Cook - Whispery and Calm",
+  "provider": "ElevenLabs",
+  "sourceFile": "ElevenLabs_2026-12-02T14_05_51_Kyana Cook - Whispery and Calm_pvc_s50_sim75_v4.mp3",
+  "sourceSha256": "1f5888eea6ff2459797ed344ad4c6dfd52947d62abc066ab627a3572f382b5d3",
+  "sourceDuration": 142.52408333333332,
+  "normalization": "loudnorm=I=-20:TP=-3:LRA=11",
+  "sampleRate": 48000,
+  "channels": 1,
+  "sectionPauses": [
+    {
+      "start": 15.6086,
+      "end": 17.2137
+    },
+    {
+      "start": 31.2915,
+      "end": 32.7722
+    },
+    {
+      "start": 47.0112,
+      "end": 48.5281
+    },
+    {
+      "start": 59.2589,
+      "end": 60.7673
+    },
+    {
+      "start": 73.8453,
+      "end": 75.3172
+    },
+    {
+      "start": 87.0234,
+      "end": 88.5956
+    },
+    {
+      "start": 100.417,
+      "end": 101.873
+    },
+    {
+      "start": 113.601,
+      "end": 115.277
+    },
+    {
+      "start": 127.544,
+      "end": 128.977
+    }
+  ],
+  "clips": [
+    {
+      "id": "opening",
+      "file": "opening.wav",
+      "ritualAt": 0,
+      "sourceStart": 0,
+      "sourceEnd": 15.8286,
+      "duration": 15.828604166666667,
+      "peak": 0.7077915072441101,
+      "rms": 0.07927323136321547,
+      "text": "Welcome to this quiet chakra journey. Find a comfortable seat. Let your shoulders soften, and breathe at your own pace. Notice the support beneath you. You can keep your eyes open or gently close them.",
+      "sha256": "1e5f8e21f52e808c122cd80a85ac20733bb2e3a254baf80529840b6f60b72237"
+    },
+    {
+      "id": "root",
+      "file": "root.wav",
+      "ritualAt": 120,
+      "sourceStart": 17.0937,
+      "sourceEnd": 31.511499999999998,
+      "duration": 14.417791666666666,
+      "peak": 0.7079643607139587,
+      "rms": 0.07882416930246261,
+      "text": "Bring your attention to the base of your spine. Imagine a soft red glow. Notice the support beneath your body. Listen to the tone, then let it fade. Rest here with a natural breath.",
+      "sha256": "45bc6893357f82116d5c6b49b6e15922be790b5bc5963e952d9becf60465ac60"
+    },
+    {
+      "id": "sacral",
+      "file": "sacral.wav",
+      "ritualAt": 240,
+      "sourceStart": 32.6522,
+      "sourceEnd": 47.2312,
+      "duration": 14.579,
+      "peak": 0.7079496383666992,
+      "rms": 0.08969336593666792,
+      "text": "Let your attention move to your lower belly. Picture a warm orange glow. Notice how this area moves as you breathe. Allow a little softness. Listen, and give yourself space to simply be.",
+      "sha256": "a645494ab01e821842520582a26b5017d186939a23fd6953dc6f5c4572d267a1"
+    },
+    {
+      "id": "solar",
+      "file": "solar.wav",
+      "ritualAt": 360,
+      "sourceStart": 48.408100000000005,
+      "sourceEnd": 59.478899999999996,
+      "duration": 11.070791666666667,
+      "peak": 0.7081348896026611,
+      "rms": 0.10048233121429699,
+      "text": "Bring your attention to your upper belly. Imagine a gentle yellow light. Let your breath remain easy. You might quietly reflect on an intention you want to carry with you.",
+      "sha256": "79edadbd8112a8850b4790204fedd5595773112e111f0221abd8532c52e0772d"
+    },
+    {
+      "id": "heart",
+      "file": "heart.wav",
+      "ritualAt": 480,
+      "sourceStart": 60.6473,
+      "sourceEnd": 74.0653,
+      "duration": 13.418,
+      "peak": 0.7041943073272705,
+      "rms": 0.08590433143979731,
+      "text": "Move your attention to the centre of your chest. Picture a soft green glow. Notice the movement of your breath. If you wish, offer yourself a kind thought. Let the sound settle into quiet.",
+      "sha256": "ed993953546f54563fd476bc7e2d96cd8afb2509033256e0323b3d9e4294c3cc"
+    },
+    {
+      "id": "throat",
+      "file": "throat.wav",
+      "ritualAt": 600,
+      "sourceStart": 75.1972,
+      "sourceEnd": 87.2434,
+      "duration": 12.0461875,
+      "peak": 0.7079505920410156,
+      "rms": 0.08991129130843016,
+      "text": "Bring your attention to your throat. Imagine a clear blue light. Relax your jaw and let your shoulders rest. You can listen quietly, or make a gentle hum on a comfortable breath.",
+      "sha256": "eb1a6a087656dabf573272d2f21a2eaf7ee5f55bfb75f9b9cd62404eb18d423e"
+    },
+    {
+      "id": "thirdEye",
+      "file": "thirdEye.wav",
+      "ritualAt": 720,
+      "sourceStart": 88.4756,
+      "sourceEnd": 100.637,
+      "duration": 12.161395833333334,
+      "peak": 0.7079519033432007,
+      "rms": 0.08274085072347674,
+      "text": "Let your attention rest near the space between your eyebrows. Picture a soft indigo glow. Soften your forehead. When thoughts appear, notice them, and gently return to listening.",
+      "sha256": "7fb75632d3c4fe1f42c0e0e41500a52fbda5481a02f38082e7610f5b48bce576"
+    },
+    {
+      "id": "crown",
+      "file": "crown.wav",
+      "ritualAt": 840,
+      "sourceStart": 101.753,
+      "sourceEnd": 113.821,
+      "duration": 12.068,
+      "peak": 0.7079381346702576,
+      "rms": 0.086692227437151,
+      "text": "Bring your attention to the top of your head. Imagine a gentle violet light. There is nothing you need to force. Let your awareness feel spacious, and rest with the sound and your natural breath.",
+      "sha256": "67dd0ad856c4b6485b644fb42fa5c492a1844bc0718c6481b9def731565011fd"
+    },
+    {
+      "id": "integration",
+      "file": "integration.wav",
+      "ritualAt": 960,
+      "sourceStart": 115.157,
+      "sourceEnd": 127.764,
+      "duration": 12.607,
+      "peak": 0.7076966166496277,
+      "rms": 0.08262692458054981,
+      "text": "Now let your attention include your whole body. Feel your seat, your hands, and your feet. Let the colours and sounds settle. Spend a little time here, without needing to change anything.",
+      "sha256": "d885cb642eaa2d0f9b77be1f3ac11eda8165aed69283fddd7ee6e2feba96192c"
+    },
+    {
+      "id": "closing",
+      "file": "closing.wav",
+      "ritualAt": 1080,
+      "sourceStart": 128.857,
+      "sourceEnd": 142.52408333333332,
+      "duration": 13.667083333333334,
+      "peak": 0.7079533338546753,
+      "rms": 0.0920748009521408,
+      "text": "Begin to notice the room around you. Gently move your fingers and toes. Open your eyes whenever you are ready. Thank you for sharing this quiet time. Stay for a moment, or share a word about your experience.",
+      "sha256": "f565b5e0b2c3206d4c6d6cddf8c20c11101d17f1e3e22e5e42fd12d8fb9dedd6"
+    }
+  ]
+}

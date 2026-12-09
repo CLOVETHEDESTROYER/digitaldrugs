@@ -14,11 +14,18 @@ if (new URL(location.href).searchParams.get('view') === 'live-output') {
   });
 } else {
 contextBridge.exposeInMainWorld('studio', {
+  appInfo: () => ipcRenderer.invoke('studio:info'),
+  ready: () => ipcRenderer.send('studio:ready'),
+  recover: action => ipcRenderer.invoke('studio:recover', action),
   update: action => ipcRenderer.invoke('studio:update', action),
   viewReleases: () => ipcRenderer.invoke('studio:releases'),
   storyEngine: input => ipcRenderer.invoke('story:engine', input),
+  generateShortScript: input => ipcRenderer.invoke('shorts:generate', input),
+  generateShortVoice: input => ipcRenderer.invoke('shorts:voice', input),
+  generateShortImage: input => ipcRenderer.invoke('shorts:image', input),
   exportStory: id => ipcRenderer.invoke('story:export', id),
   importStory: metadata => ipcRenderer.invoke('story:import', metadata),
+  pickExportFolder: () => ipcRenderer.invoke('studio:pickFolder'),
   beginExport: request => ipcRenderer.invoke('studio:begin', request),
   writeFrame: (id, frame, index) => ipcRenderer.invoke('studio:frame', id, frame, index),
   finishExport: id => ipcRenderer.invoke('studio:finish', id),

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { _electron } = require('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const folder = await mkdtemp(path.join(os.tmpdir(), 'zenwave-source-ui-'));
 const audio = path.join(folder, 'fixture.wav');
 assert.equal(spawnSync(require('ffmpeg-static'), ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=180:duration=3', audio]).status, 0);

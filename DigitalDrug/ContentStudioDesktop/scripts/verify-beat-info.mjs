@@ -6,7 +6,7 @@ import os from 'node:os';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 const { _electron } = require('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const folder = await mkdtemp(path.join(os.tmpdir(), 'zenwave-beat-info-'));
 const output = process.env.ZENWAVE_QA_DIR ?? folder;
 await mkdir(output, { recursive: true });

@@ -1,3 +1,4 @@
+import { drawBrand } from '../core/branding';
 import { drawBeatPopup } from './beatInfo';
 import type { BreathBlock, LiveSession, Span, Timeline } from './model';
 
@@ -11,15 +12,21 @@ function lines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   if (line) result.push(line);
   result.forEach((value, i) => ctx.fillText(value, x, y + (i - (result.length - 1) / 2) * lineHeight, width));
 }
-export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Span, time: number, options: { active: boolean; natural: boolean; caption: string; session: LiveSession; finished: boolean; popupTime?: number }) {
+export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Span, time: number, options: { timed?: { title: string; caption: string }; active: boolean; natural: boolean; caption: string; session: LiveSession; finished: boolean; popupTime?: number }) {
   const ctx = canvas.getContext('2d')!, fullWidth = canvas.width, fullHeight = canvas.height;
   const w = fullWidth * (1 - options.session.layout.right / 100), h = fullHeight * (1 - options.session.layout.bottom / 100), scale = w / 720;
   const block = timeline.session.blocks[span.block];
   if (block.kind === 'ambient') {
+    if (options.timed) {
+      ctx.fillStyle = 'rgba(5,12,16,.65)'; ctx.fillRect(0, h * .64, fullWidth, h * .25);
+      ctx.fillStyle = '#faf8f1'; ctx.textAlign = 'center'; ctx.font = `${25 * scale}px sans-serif`;
+      lines(ctx, options.timed.title, w / 2, h * .69, w * .8, 32 * scale);
+      ctx.font = `${36 * scale}px Georgia,serif`;
+      lines(ctx, options.timed.caption, w / 2, h * .79, w * .8, 44 * scale);
+    }
     if (options.session.beatInfo && options.active && !options.finished) drawBeatPopup(ctx, w, h, options.session.settings, options.session.ambientLevel, options.popupTime ?? time);
     if (options.session.settings.branding) {
-      ctx.textAlign = 'center'; ctx.fillStyle = '#c8d6d0'; ctx.font = `${19 * scale}px sans-serif`;
-      ctx.fillText('Z E N W A V E', w / 2, h * .94);
+      drawBrand(ctx,w,h);
     }
     if (options.session.guides) {
       ctx.strokeStyle = '#f6c38c'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
@@ -31,7 +38,7 @@ export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Sp
   ctx.textAlign = 'center'; ctx.fillStyle = '#d8e8d4'; ctx.font = `500 ${21 * scale}px sans-serif`;
   ctx.fillText(options.session.name, w / 2, h * 0.08, w * 0.77);
   ctx.fillStyle = '#faf8f1'; ctx.font = `500 ${31 * scale}px sans-serif`;
-  lines(ctx, timeline.titles[span.block], w / 2, h * 0.15, w * 0.76, 40 * scale);
+  lines(ctx, options.timed?.title ?? timeline.titles[span.block], w / 2, h * 0.15, w * 0.76, 40 * scale);
   const breathing = block.kind === 'breathing';
   if (breathing || (options.natural && block.kind !== 'story') || options.finished) {
     const progress = Math.max(0, Math.min(1, (time - span.start) / (span.end - span.start)));
@@ -68,7 +75,7 @@ export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Sp
   ctx.fillStyle = '#c8d6d0'; ctx.font = `${19 * scale}px sans-serif`;
   const next = timeline.titles[span.block + 1] ?? (options.session.loop ? timeline.titles[0] : 'Closing');
   ctx.fillText(`Next · ${next}`, w / 2, h * 0.87, w * 0.78);
-  if (options.session.settings.branding) { ctx.font = `${19 * scale}px sans-serif`; ctx.fillText('Z E N W A V E', w / 2, h * 0.94); }
+  if (options.session.settings.branding) drawBrand(ctx,w,h);
   if (options.session.guides) {
     ctx.fillStyle = 'rgba(255,197,137,.10)'; ctx.fillRect(w, 0, fullWidth - w, fullHeight); ctx.fillRect(0, h, fullWidth, fullHeight - h);
     ctx.strokeStyle = '#f6c38c'; ctx.setLineDash([8, 6]); ctx.strokeRect(w * .05, h * .04, w * .9, h * .92); ctx.setLineDash([]);

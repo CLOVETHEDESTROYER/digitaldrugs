@@ -1,3 +1,5 @@
+import { defaultChakraJourney } from './chakraJourney.ts';
+import { defaultNatureRotation, defaultChakraCues, defaultMantraSchedule } from './soundPlan.ts';
 import { NATURE, restoreSettings, DEFAULT_SETTINGS } from '../core/model.ts';
 import { newBlock, type LiveSession } from './model.ts';
 
@@ -18,12 +20,12 @@ export function quickRelaxSession(available: string[], random: () => number = Ma
   settings.nature = nature[Math.floor(random() * nature.length)].id;
   settings.natureLevel = .2;
   settings.captions = false;
-  settings.branding = false;
+  settings.branding = true;
   settings.shape = 'portrait';
   settings.length = 'full';
   settings.rotation = { enabled: true, interval: 240, fade: 12, visuals: visuals.slice(1) };
   return {
-    schemaVersion: 1, name: 'Relaxation LIVE', loop: true, narration: false, beatInfo: true,
+    chakraJourney: defaultChakraJourney(), natureRotation: defaultNatureRotation(), chakraCues: defaultChakraCues(), mantraSchedule: defaultMantraSchedule(), schemaVersion: 1, name: 'Relaxation LIVE', loop: true, narration: false, beatInfo: true,
     ambientLevel: .7, guides: false, layout: { right: 8, bottom: 12 }, settings,
     blocks: [newBlock('ambient', undefined, settings.visual)],
   };

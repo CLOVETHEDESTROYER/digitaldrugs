@@ -1,5 +1,6 @@
 import { NATURE, type Recording, type Settings } from './model';
 import { mixPCM } from './pcm';
+import { ambientGain } from './ambientLevel';
 
 let context: AudioContext | undefined;
 export function audioContext() { return context ??= new AudioContext({ sampleRate: 44100 }); }
@@ -11,6 +12,11 @@ export async function decode(folder: string, file: string) {
   const response = await fetch(folder === 'Audio' && /^[a-f0-9]{32}\.wav$/.test(file) ? `./library/${file}` : `./studio/${folder}/${encodeURIComponent(file)}`);
   if (!response.ok) throw new Error(`Could not load ${file}. Re-run npm run prepare:assets.`);
   const decoded = await audioContext().decodeAudioData(await response.arrayBuffer());
+  if (folder === 'Nature' || folder === 'Chakra') {
+    const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i));
+    const gain = ambientGain(channels);
+    for (const channel of channels) for (let i = 0; i < channel.length; i++) channel[i] *= gain;
+  }
   if (cache.size >= 3) cache.delete(cache.keys().next().value!);
   cache.set(key, decoded);
   return decoded;

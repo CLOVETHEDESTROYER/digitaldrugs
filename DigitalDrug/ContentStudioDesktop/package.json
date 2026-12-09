@@ -1,6 +1,6 @@
 {
   "name": "zenwave-studio-desktop",
-  "version": "0.3.5",
+  "version": "0.6.0",
   "private": true,
   "description": "Offline ZenWave video studio for Windows and macOS",
   "author": "ZenWave",
@@ -18,7 +18,16 @@
     "package:live": "npm run build && electron-builder --dir --config.directories.output=release/live-pass",
     "package": "npm run build && electron-builder --dir",
     "dist:win": "npm run build && electron-builder --win zip --x64",
-    "dist:mac": "npm run build && electron-builder --mac dmg"
+    "dist:mac": "npm run build && electron-builder --mac dmg",
+    "install:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-windows.ps1",
+    "verify:windows": "node scripts/verify-windows.mjs",
+    "verify:visuals": "node scripts/verify-live-visuals.mjs",
+    "verify:sounds": "node scripts/verify-sounds.mjs",
+    "verify:chakra": "node scripts/verify-chakra-journey.mjs",
+    "verify:sustain": "node scripts/verify-chakra-sustain.mjs",
+    "verify:preview": "node scripts/verify-audio-preview.mjs",
+    "verify:brand": "node scripts/verify-desktop.mjs --brand",
+    "verify:brand-depth": "node scripts/verify-brand-depth.mjs"
   },
   "dependencies": {
     "ffmpeg-static": "5.3.0",
@@ -54,7 +63,13 @@
     "win": {
       "target": "zip",
       "signAndEditExecutable": false,
-      "artifactName": "ZenWave-Studio-Windows-${arch}.${ext}"
+      "artifactName": "ZenWave-Studio-Windows-${arch}.${ext}",
+      "extraFiles": [
+        {
+          "from": "scripts/install-windows.ps1",
+          "to": "Install ZenWave Studio.ps1"
+        }
+      ]
     },
     "mac": {
       "category": "public.app-category.video",

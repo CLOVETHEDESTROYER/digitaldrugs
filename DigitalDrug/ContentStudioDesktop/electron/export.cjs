@@ -1,12 +1,31 @@
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const { version } = require('../package.json');
 
+const gpuCache = new Map();
+function detectGpuEncoder(executable) {
+  if (gpuCache.has(executable)) return gpuCache.get(executable);
+  const preferred = process.platform === 'win32' ? 'h264_nvenc' : process.platform === 'darwin' ? 'h264_videotoolbox' : '';
+  let found = '';
+  if (preferred) {
+    try {
+      const probe = spawnSync(executable, ['-hide_banner', '-encoders'], { windowsHide: true, encoding: 'utf8', timeout: 5000 });
+      if (probe.status === 0 && typeof probe.stdout === 'string' && probe.stdout.includes(preferred)) {
+        found = preferred;
+      }
+    } catch {}
+  }
+  gpuCache.set(executable, found);
+  return found;
+}
+
 function validateRequest(request) {
   if (!request || !Number.isFinite(request.duration) || request.duration <= 0 || request.duration > 600) throw new Error('Invalid export duration.');
+  if (request.fps !== undefined && request.fps !== 30 && request.fps !== 60) throw new Error('Invalid export frame rate.');
+  if (request.encoder !== undefined && request.encoder !== 'cpu' && request.encoder !== 'gpu') throw new Error('Invalid video encoder preference.');
   const sizes = ['720x1280', '1280x720', '720x720', '1080x1920', '1920x1080', '1080x1080'];
   if (!sizes.includes(`${request.width}x${request.height}`)) throw new Error('Invalid export dimensions.');
   if (!(request.audio instanceof ArrayBuffer) || request.audio.byteLength < 44 || request.audio.byteLength > 110000000) throw new Error('Invalid export audio.');
@@ -15,7 +34,8 @@ function validateRequest(request) {
   if (Math.abs((audio.length - 44) / (44100 * 4) - request.duration) > 0.002) throw new Error('Audio duration does not match the video.');
   if (!request.recording || typeof request.recording.title !== 'string' || request.recording.title.length > 300) throw new Error('Invalid recording.');
   if (typeof request.srt !== 'string' || request.srt.length > 200000) throw new Error('Invalid subtitles.');
-  if (JSON.stringify(request.settings).length > 10000) throw new Error('Invalid settings.');
+  if (request.postText !== undefined && (typeof request.postText !== 'string' || request.postText.length > 20000)) throw new Error('Invalid post caption.');
+  if (JSON.stringify(request.settings).length > 20000) throw new Error('Invalid settings.');
   return request;
 }
 class ExportJob {
@@ -31,17 +51,27 @@ class ExportJob {
   }
   constructor(id, directory, request, executable) {
     this.id = id; this.directory = directory; this.request = request; this.executable = executable;
+    this.fps = request.fps === 60 ? 60 : 30;
     this.count = 0; this.log = ''; this.cancelled = false; this.done = false; this.writing = false;
     this.tempAudio = path.join(directory, '.mix.wav');
     this.partialVideo = path.join(directory, '.rendering.mp4');
   }
   async start() {
     await fs.writeFile(this.tempAudio, Buffer.from(this.request.audio));
+    const fps = String(this.fps);
+    const gpuCodec = this.request.encoder === 'gpu' ? detectGpuEncoder(this.executable) : '';
+    const videoCodecArgs =
+      gpuCodec === 'h264_nvenc'
+        ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', '19']
+        : gpuCodec === 'h264_videotoolbox'
+        ? ['-c:v', 'h264_videotoolbox', '-b:v', '8M']
+        : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '19'];
+    this.encoderUsed = gpuCodec || 'libx264';
     // Never invoke a shell. Frames use pipe backpressure and an explicit constant frame rate.
     this.child = spawn(this.executable, [
-      '-hide_banner', '-loglevel', 'error', '-n', '-f', 'image2pipe', '-framerate', '30', '-vcodec', 'mjpeg', '-i', 'pipe:0',
-      '-i', this.tempAudio, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'fast', '-crf', '19',
-      '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-t', String(this.request.duration),
+      '-hide_banner', '-loglevel', 'error', '-n', '-f', 'image2pipe', '-framerate', fps, '-vcodec', 'mjpeg', '-i', 'pipe:0',
+      '-i', this.tempAudio, '-map', '0:v:0', '-map', '1:a:0', ...videoCodecArgs,
+      '-pix_fmt', 'yuv420p', '-r', fps, '-c:a', 'aac', '-b:a', '192k', '-t', String(this.request.duration),
       '-movflags', '+faststart', this.partialVideo,
     ], { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
     this.exit = new Promise((resolve, reject) => {
@@ -55,7 +85,7 @@ class ExportJob {
   }
   async write(jpeg, index) {
     if (this.cancelled || this.done || this.child.exitCode !== null) throw new Error(this.log || 'Export is no longer running.');
-    if (this.writing || index !== this.count || this.count >= Math.ceil(this.request.duration * 30)) throw new Error('Frames must arrive once, in timeline order.');
+    if (this.writing || index !== this.count || this.count >= Math.ceil(this.request.duration * this.fps)) throw new Error('Frames must arrive once, in timeline order.');
     if (!(jpeg instanceof ArrayBuffer) || jpeg.byteLength < 4 || jpeg.byteLength > 16000000) throw new Error('Invalid video frame.');
     const bytes = Buffer.from(jpeg);
     if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error('Expected a JPEG frame.');
@@ -66,7 +96,7 @@ class ExportJob {
     } finally { this.writing = false; }
   }
   async finish() {
-    if (this.cancelled || this.done || this.writing || this.count !== Math.ceil(this.request.duration * 30)) throw new Error('Export is incomplete.');
+    if (this.cancelled || this.done || this.writing || this.count !== Math.ceil(this.request.duration * this.fps)) throw new Error('Export is incomplete.');
     this.child.stdin.end();
     await this.exit;
     if (this.cancelled) throw new Error('Export cancelled.');
@@ -75,10 +105,12 @@ class ExportJob {
     await fs.writeFile(path.join(this.directory, 'project.json'), JSON.stringify({
       schemaVersion: 1, appVersion: version, createdAt: new Date().toISOString(),
       recording: { id: this.request.recording.id, title: this.request.recording.title, fileName: this.request.recording.fileName, timing: this.request.recording.timing, metadata: this.request.recording.metadata },
-      settings: this.request.settings, duration: this.request.duration, fps: 30,
+      settings: this.request.settings, duration: this.request.duration, fps: this.fps,
+      encoder: this.encoderUsed,
       width: this.request.width, height: this.request.height, frames: this.count,
     }, null, 2));
     if (this.request.srt) await fs.writeFile(path.join(this.directory, 'captions.srt'), this.request.srt);
+    if (this.request.postText) await fs.writeFile(path.join(this.directory, 'post.txt'), this.request.postText);
     await fs.rm(this.tempAudio, { force: true });
     this.done = true;
     return video;
@@ -89,10 +121,10 @@ class ExportJob {
     if (this.child && this.child.exitCode === null) { this.child.stdin.destroy(); this.child.kill(); }
     if (this.exit) await this.exit.catch(() => {});
     // Only remove known files in this job's uniquely created folder. Never recurse over a user folder.
-    for (const file of ['.mix.wav', '.rendering.mp4', 'ZenWave.mp4', 'project.json', 'captions.srt']) {
+    for (const file of ['.mix.wav', '.rendering.mp4', 'ZenWave.mp4', 'project.json', 'captions.srt', 'post.txt']) {
       await fs.rm(path.join(this.directory, file), { force: true }).catch(() => {});
     }
     await fs.rmdir(this.directory).catch(() => {});
   }
 }
-module.exports = { ExportJob, validateRequest };
+module.exports = { ExportJob, validateRequest, detectGpuEncoder };

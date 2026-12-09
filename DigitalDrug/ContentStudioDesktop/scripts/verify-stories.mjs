@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { starterSession, newBlock } from '../src/live/model.ts';
 const require = createRequire(import.meta.url);
 const { _electron } = require('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const output = await mkdtemp(path.join(os.tmpdir(), 'zenwave-story-qa-'));
 const profile = path.join(output, 'profile');
 const audio = path.join(output, 'chapter.wav');

@@ -1,4 +1,5 @@
 import type { Recording } from '../core/model';
+import { VisualOptions } from '../components/VisualOptions';
 import { applyRhythm, RHYTHMS, type LiveBlock, type Rhythm } from './model';
 
 export function BlockEditor({ block, recordings, disabled, rotating = false, onChange }: { block: LiveBlock; recordings: Recording[]; disabled: boolean; rotating?: boolean; onChange: (block: LiveBlock) => void }) {
@@ -32,6 +33,6 @@ export function BlockEditor({ block, recordings, disabled, rotating = false, onC
       <label className="live-field">Reflection prompt<textarea maxLength={180} rows={4} value={block.prompt} onChange={event => onChange({ ...block, prompt: event.target.value })} /></label>
       {numberField('Length (s)', block.seconds, 5, 300, seconds => onChange({ ...block, seconds }))}
     </>}
-    <label className="live-field">Block visual<select disabled={rotating} value={block.visual} onChange={event => onChange({ ...block, visual: event.target.value })}>{window.ZenWavePresets.map(visual => <option key={visual.id} value={visual.id}>{visual.title}</option>)}</select></label>
+    <label className="live-field">Block visual<select disabled={rotating} value={block.visual} onChange={event => onChange({ ...block, visual: event.target.value })}><VisualOptions /></select></label>
   </fieldset>;
 }

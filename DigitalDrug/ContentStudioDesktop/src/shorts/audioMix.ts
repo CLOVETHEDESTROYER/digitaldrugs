@@ -1,0 +1,75 @@
+import { audioContext, decode, prepareAudio, type PreparedAudio } from '../core/audio.ts';
+import { NATURE, type Recording, type Settings } from '../core/model.ts';
+import type { PCM } from '../core/pcm.ts';
+import { CHAKRAS } from '../live/soundPlan.ts';
+import { addHarmonicDrone, addSceneChimes, synthesizeExplainerBed } from './explainer/mix.ts';
+import { explainerTotal, parseExplainerScript } from './explainer/script.ts';
+import { synthesizeShortMix } from './mixCore.ts';
+import type { ShortProject } from './model.ts';
+
+const toPcm = (buf: AudioBuffer | null): PCM | null =>
+  buf ? { rate: buf.sampleRate, channels: Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)) } : null;
+
+function recordingSettings(project: ShortProject, visual: string, length: Settings['length']): Settings {
+  return {
+    rotation: { enabled: false, interval: 240, fade: 8, visuals: [visual] },
+    visual,
+    beat: project.beat,
+    beatLevel: project.beatLevel,
+    nature: project.nature,
+    natureLevel: project.natureLevel,
+    captions: project.captions,
+    branding: project.branding,
+    shape: project.shape,
+    quality: project.quality,
+    length,
+  };
+}
+
+function withPlayback(mixed: { full: Float32Array[]; background: Float32Array[]; rate: number; duration: number }): PreparedAudio {
+  const playback = audioContext().createBuffer(2, mixed.full[0].length, mixed.rate);
+  mixed.full.forEach((channel, i) => playback.copyToChannel(new Float32Array(channel), i));
+  return { ...mixed, playback } as PreparedAudio;
+}
+
+async function prepareExplainerAudio(project: ShortProject, recordings: Recording[]): Promise<PreparedAudio> {
+  const scenes = parseExplainerScript(project.script);
+  const starts = scenes.map(s => s.start);
+  const narration = project.narrationId ? recordings.find(r => r.id === project.narrationId) : undefined;
+  if (narration) {
+    const prepared = await prepareAudio(narration, recordingSettings(project, project.visualId, 'full'));
+    if (project.customToneHz > 0) {
+      const droneGain = project.chakraToneLevel * 0.32;
+      addHarmonicDrone(prepared.full, prepared.rate, project.customToneHz, droneGain);
+      addHarmonicDrone(prepared.background, prepared.rate, project.customToneHz, droneGain);
+    }
+    if (project.sceneChimes) {
+      const gain = project.chakraToneLevel * 0.35;
+      addSceneChimes(prepared.full, prepared.rate, starts, gain);
+      addSceneChimes(prepared.background, prepared.rate, starts, gain);
+    }
+    return project.customToneHz > 0 || project.sceneChimes ? withPlayback(prepared) : prepared;
+  }
+  const natureSpec = NATURE.find(n => n.id === project.nature);
+  const natureBuf = natureSpec?.file && project.natureLevel > 0 ? await decode('Nature', natureSpec.file) : null;
+  const duration = Math.min(180, Math.max(7, explainerTotal(scenes)));
+  return withPlayback(synthesizeExplainerBed(project, 44100, toPcm(natureBuf), starts, duration));
+}
+
+export async function prepareShortAudio(project: ShortProject, recordings: Recording[]): Promise<PreparedAudio> {
+  if (project.template === 'explainer') return prepareExplainerAudio(project, recordings);
+  if (project.template === 'sacred-short') {
+    const rec = recordings.find(r => r.id === project.recordingId) ?? recordings[0];
+    if (!rec) throw new Error('No recordings are available for Sacred Short.');
+    return prepareAudio(rec, recordingSettings(project, project.visualId, project.duration <= 10 ? '10' : project.duration <= 30 ? '30' : 'full'));
+  }
+
+  const natureSpec = NATURE.find(n => n.id === project.nature);
+  const [natureBuf, stemBufs] = await Promise.all([
+    natureSpec?.file && project.natureLevel > 0 ? decode('Nature', natureSpec.file) : Promise.resolve(null),
+    project.useChakraStems
+      ? Promise.all(CHAKRAS.map(c => decode('Chakra', c.file).catch(() => null)))
+      : Promise.resolve(null),
+  ]);
+  return withPlayback(synthesizeShortMix(project, 44100, stemBufs ? stemBufs.map(toPcm) : null, toPcm(natureBuf)));
+}

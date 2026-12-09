@@ -1,9 +1,13 @@
 import { Camera, Mesh, PlaneGeometry, Scene, ShaderMaterial, Vector2, WebGLRenderer } from 'three';
 import liquidLight from './liquid-light.glsl?raw';
+import sacredGeometry from './sacred-geometry.glsl?raw';
+import { SACRED_VISUALS } from './visualCatalog';
 
 export const storyVisuals = [
+  { id: 'zenwave-brand-signal', title: 'ZenWave 3D Signal', collection: 'brand', authorPreset: 'ZenWave · original website Blender model' },
   { id: 'three-emerald-spiral', title: 'Emerald Spiral', collection: 'story', authorPreset: 'ZenWave · particle tunnel' },
   { id: 'three-liquid-light', title: 'Liquid Light', collection: 'story', authorPreset: 'ZenWave · story studio' },
+  ...SACRED_VISUALS.map(visual => ({ id: visual.id, title: visual.title, collection: 'sacred', authorPreset: 'ZenWave · sacred geometry · WebGL port' })),
 ];
 
 const spiral = `
@@ -41,6 +45,13 @@ export class StoryVisualRenderer {
   constructor(canvas: HTMLCanvasElement, context: WebGL2RenderingContext, id: string) {
     this.renderer = new WebGLRenderer({ canvas, context });
     this.renderer.setSize(canvas.width, canvas.height, false);
+    const sacred = SACRED_VISUALS.find(visual => visual.id === id);
+    const shader = sacred ? sacredGeometry + `
+      vec3 paint(vec2 point) {
+        SacredUniforms u = SacredUniforms(t, 1.0, level, level, level, level);
+        vec2 p = point * 0.58;
+        return ${sacred.field};
+      }` : id === 'three-emerald-spiral' ? spiral : current;
     this.material = new ShaderMaterial({
       uniforms: { resolution: { value: new Vector2(canvas.width, canvas.height) }, t: { value: 0 }, level: { value: 0 } },
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -48,7 +59,7 @@ export class StoryVisualRenderer {
         uniform vec2 resolution;
         uniform float t;
         uniform float level;
-        ${id === 'three-emerald-spiral' ? spiral : current}
+        ${shader}
         void main() {
           vec2 p = (gl_FragCoord.xy * 2.0 - resolution) / min(resolution.x, resolution.y);
           gl_FragColor = vec4(paint(p), 1.0);
