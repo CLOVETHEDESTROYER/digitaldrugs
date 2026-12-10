@@ -2,7 +2,7 @@
 
 A shared offline desktop studio built alongside the original Swift app in `../ContentStudio`. Version 0.2 adds hosted LIVE sessions to the recording/export workflow. Windows builds are tested locally; Mac builds still need native verification. This is not full feature parity with the Swift studio.
 
-### Immersive journeys (0.7.0)
+### Immersive journeys (0.7.1)
 
 Eight new original scenes bring the library to **35 visuals**: Gravitational Cathedral, Aurora River, Crystal Observatory, Stellar Nursery, Liquid Opal, Infinite Mosaic, Silk Galaxy and Resonance Garden. They combine GLSL, Three.js and original Butterchurn feedback artwork. All work in Recordings, LIVE and Shorts backgrounds, with six palettes and shared speed, depth, movement, sound-response and Light-detail controls. Narration remains excluded from visual analysis. Use **Use immersive journey playlist** for all eight with editable timed crossfades. Existing saved selections stay intact. See [controls, renderer contract and verification](docs/immersive-library.md).
 

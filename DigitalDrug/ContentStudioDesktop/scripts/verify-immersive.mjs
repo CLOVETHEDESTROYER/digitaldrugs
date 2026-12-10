@@ -17,6 +17,7 @@ const code = await readFile(path.join(folder, 'bundle/review.js'), 'utf8');
 const executablePath = process.env.ZENWAVE_WINDOWS_EXE ?? (process.env.ZENWAVE_PACKAGED_APP ? path.join(process.env.ZENWAVE_PACKAGED_APP, 'Contents/MacOS/ZenWave Studio') : require('electron'));
 const packaged = !!(process.env.ZENWAVE_WINDOWS_EXE || process.env.ZENWAVE_PACKAGED_APP);
 const app = await _electron.launch({ executablePath, args: [...(packaged ? [] : [root]), '--user-data-dir=' + path.join(folder, 'profile')], cwd: root });
+const runtime = await app.evaluate(() => ({platform: process.platform, arch: process.arch}));
 const errors = [], results = [];
 try {
   const page = await app.firstWindow();
@@ -137,7 +138,7 @@ try {
         return {lit:lit/(d.length/16),hash,frames,heapBytes:performance.memory?.usedJSHeapSize};
       });
       soak.push({wallSeconds:(Date.now()-started)/1000,state,frame});
-      await writeFile(path.join(output,'soak-progress.json'),JSON.stringify({platform:process.platform,arch:process.arch,samples:soak,errors},null,2));
+      await writeFile(path.join(output,'soak-progress.json'),JSON.stringify({...runtime,hostArch:process.arch,samples:soak,errors},null,2));
       assert.notEqual(state.status,'error');assert.ok(frame.lit>.005);
       console.log('LIVE rehearsal '+Math.round(state.time)+'/1200s · '+state.status+' · visible '+frame.lit.toFixed(3));
       if(state.status==='finished')break;
@@ -147,7 +148,7 @@ try {
     assert.equal(soak.at(-1).state.time,1200);
     console.log('Actual 20-minute LIVE rehearsal finished with all eight scenes.');
   }
-  await writeFile(path.join(output,'render-results.json'),JSON.stringify({platform:process.platform,arch:process.arch,results,errors},null,2));
+  await writeFile(path.join(output,'render-results.json'),JSON.stringify({...runtime,hostArch:process.arch,results,errors},null,2));
   assert.deepEqual(errors,[]);
   console.log('Eight distinct scenes, all shapes, silence movement, pause determinism and 15/20-minute timeline samples passed. '+output);
 } finally { await app.close(); }

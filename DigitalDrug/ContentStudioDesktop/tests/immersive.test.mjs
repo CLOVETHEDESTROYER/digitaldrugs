@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_VISUAL_DESIGN, IMMERSIVE_VISUALS, restoreVisualDesign, VISUAL_PALETTES } from '../src/core/visualDesign.ts';
+import { restoreRotation } from '../src/core/visualRotation.ts';
 import { immersivePreset } from '../src/core/immersivePresets.ts';
 import { DEFAULT_SETTINGS, restoreSettings } from '../src/core/model.ts';
 import { starterSession, parseSession } from '../src/live/model.ts';
@@ -27,4 +28,9 @@ test('portable controls bound malformed imports and preserve old visual choices'
   const short=restoreShortProject({visualDesign:design,visualId:IMMERSIVE_VISUALS[4].id,backdropVisual:IMMERSIVE_VISUALS[0].id});
   assert.deepEqual(short.visualDesign,design);
   for(const entry of buildMultiAspectQueueItems(short)) assert.deepEqual(entry.project.visualDesign,design);
+});
+
+test('rotation retains a growing full library without silently dropping the last scenes', () => {
+  const ids=Array.from({length:35},(_,i)=>'visual-'+i);
+  assert.deepEqual(restoreRotation({visuals:ids}).visuals,ids);
 });

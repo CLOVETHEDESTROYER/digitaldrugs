@@ -10,7 +10,7 @@ export function restoreRotation(input: unknown): VisualRotation {
   if (typeof value.interval === 'number' && Number.isFinite(value.interval)) result.interval = Math.max(5, Math.min(3600, value.interval));
   if (typeof value.fade === 'number' && Number.isFinite(value.fade)) result.fade = Math.max(1, Math.min(30, value.fade));
   result.fade = Math.min(result.fade, result.interval / 2);
-  if (Array.isArray(value.visuals)) result.visuals = [...new Set(value.visuals.filter((id): id is string => typeof id === 'string' && id.length < 100))].slice(0, 32);
+  if (Array.isArray(value.visuals)) result.visuals = [...new Set(value.visuals.filter((id): id is string => typeof id === 'string' && id.length < 100))].slice(0, 64);
   return result;
 }
 export function visualRotationAt(time: number, first: string, rotation: VisualRotation, available: string[]) {

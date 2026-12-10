@@ -1,4 +1,4 @@
-# Immersive journeys · 0.7.0
+# Immersive journeys · 0.7.1
 
 Eight original scenes share the Mac/Windows recording, LIVE and Shorts-background renderer. They require WebGL2, run offline and do not change the original Swift/Metal studio. Existing visual IDs, saved-session schema 1, export destinations and original automation contracts remain intact.
 

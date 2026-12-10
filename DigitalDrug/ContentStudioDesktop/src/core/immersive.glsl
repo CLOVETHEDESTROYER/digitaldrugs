@@ -34,7 +34,7 @@ vec3 paint(vec2 p) {
   vec3 c=vec3(.003,.005,.014);
 #if SCENE == 0
   // Perspective rib vault: a gently bending camera travelling through a luminous tunnel.
-  vec2 q=p+vec2(sin(t*.093),cos(t*.071))*.12*movement;
+  vec2 q=p*(1.-drive*.035)+vec2(sin(t*.093),cos(t*.071))*(.12*movement+drive*.045);
   float r=max(length(q),.008), a=atan(q.y,q.x);
   float z=-log(r)*depth*1.65+t*.29;
   float twist=a+z*.16+sin(z*.31+t*.08)*.17*movement;
@@ -52,7 +52,7 @@ vec3 paint(vec2 p) {
   vec2 q=p/(.7+.3*depth); q.y+=.14;
   for(int j=0;j<LAYERS;j++) {
     float k=float(j), z=k/float(LAYERS);
-    float wave=sin(q.x*(2.1+z*2.)+t*.12+k*.7)*(.18+movement*.08);
+    float wave=sin(q.x*(2.1+z*2.)+t*.12+k*.7)*(.18+movement*.08+drive*.035);
     wave+=sin(q.x*5.4-t*.08+k)*.065*movement;
     float y=q.y-wave-(z-.5)*.62;
     float veil=exp(-abs(y)*mix(5.,11.,z));
@@ -70,7 +70,7 @@ vec3 paint(vec2 p) {
     float k=float(j), z=k/float(LAYERS);
     vec2 v=q*(1.25+z*1.7)+vec2(t*.014*(z+.3),-t*.009)+k*2.1;
     vec2 warp=vec2(mist(v*1.7+t*.008),mist(v*1.7-9.-t*.007));
-    float n=mist(v+warp*(1.+movement));
+    float n=mist(v+warp*(1.+movement+drive*.22));
     float cloud=pow(max(0.,n-.23),2.8)*(1.-smoothstep(.2,2.8,length(q)));
     c+=pigment(n*4.+k*.37+t*.008)*cloud*.6;
     c+=colorC*pow(max(0.,n-.52),3.)*.8;
@@ -86,7 +86,7 @@ vec3 paint(vec2 p) {
     float k=float(j), z=k/float(LAYERS);
     float fold=a*2.+log(r+.12)*(3.4+depth*.5)-t*.16+k*.62;
     float offset=sin(fold+sin(r*4.-t*.12)*.38*movement);
-    float sheet=exp(-offset*offset*(24.+k*2.));
+    float sheet=exp(-offset*offset*(24.+k*2.)/(1.+drive*.18));
     float edge=pow(.5+.5*cos(fold*2.+r*15.-t*.11),18.);
     c+=pigment(z*3.+r*.6+t*.014)*(sheet*.11+sheet*edge*.14)*exp(-r*.8)*(1.+drive*.25);
   }

@@ -18,7 +18,7 @@ export function immersivePreset(id: string, design: VisualDesign) {
       ${spec.scene === 4 ? `
         vec2 q=p*(3.0+ZDEPTH)+vec2(t*.035,-t*.022);
         vec2 w=vec2(zf(q+t*.012),zf(q+7.0-t*.009));
-        float n=zf(q+w*(1.0+ZMOVE*1.3));
+        float n=zf(q+w*(1.0+ZMOVE*1.3+energy*.28));
         float contour=pow(.5+.5*sin(n*36.0+t*.12),12.0);
         float sheen=pow(.5+.5*cos(n*18.0+p.x*2.0),6.0);
         c+=zp(n*2.4+t*.008)*(.055+contour*.20+sheen*.09);
@@ -29,13 +29,13 @@ export function immersivePreset(id: string, design: VisualDesign) {
         q+=vec2(sin(t*.09),cos(t*.07))*.22*ZMOVE;
         vec2 tile=abs(fract(q+.5)-.5);
         float seam=exp(-min(tile.x,tile.y)*55.0);
-        float diamond=exp(-abs(tile.x+tile.y-.36-.06*sin(t*.13))*55.0);
+        float diamond=exp(-abs(tile.x+tile.y-.36-(.06+energy*.025)*sin(t*.13))*55.0);
         float bloom=pow(.5+.5*cos(r*26.0-t*.23+sin(angle*12.0)),10.0);
         c+=zp(floor(q.x)*.23+floor(q.y)*.37+r*.25+t*.01)*(seam*.16+diamond*.18+bloom*.08);
       ` : `
         vec2 q=zr(t*.016)*p*(3.0+ZDEPTH);
         float n=cos(q.x*3.14159)*cos(q.y*6.28318)-cos(q.y*3.14159)*cos(q.x*6.28318);
-        n+=sin(t*.09)*.22*ZMOVE;
+        n+=sin(t*.09)*(.22*ZMOVE+energy*.07);
         float nodes=exp(-abs(n)*35.0);
         float rings=pow(.5+.5*cos(r*27.0+sin(a*8.0+t*.11)*.8-t*.18),14.0);
         float petals=pow(.5+.5*cos(a*8.0+t*.08+sin(r*8.0)),10.0)*exp(-pow(r-.34-.07*sin(t*.12),2.0)*75.0);
@@ -47,7 +47,7 @@ export function immersivePreset(id: string, design: VisualDesign) {
   const warp = common + `shader_body {
     vec2 p=(uv-.5)*aspect.xy/max(min(aspect.x,aspect.y),.25);
     float energy=clamp(vol*.4,0.0,1.0)*ZRESPONSE;
-    vec2 q=uv-.5;
+    vec2 q=(uv-.5)*(1.0-energy*.002);
     ${spec.scene === 4 ? 'q+=vec2(zf(p*4.0+time*.025)-.5,zf(p*4.0+7.0-time*.02)-.5)*.007*ZMOVE;' : spec.scene === 5 ? 'q=zr(.002*ZMOVE)*q*.998;' : 'q=zr(.0015*ZMOVE)*q*(1.0-.001*ZMOVE);'}
     vec3 memory=texture(sampler_main,clamp(q+.5,vec2(.001),vec2(.999))).rgb;
     // Exponential persistence makes brightness/trails consistent at 30 and 60 fps.
