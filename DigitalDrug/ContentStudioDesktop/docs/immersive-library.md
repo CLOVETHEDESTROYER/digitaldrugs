@@ -29,9 +29,13 @@ In Recordings or LIVE, **Use immersive journey playlist** selects all eight scen
 
 GLSL/Three scenes use the session/export time. Feedback scenes use elapsed visual time and retain frame memory; repeated draws at the same timestamp do not advance their history. Export supplies actual frame deltas, including 60 fps. Feedback persistence is adjusted by frame rate. As with older MilkDrop effects, seeking, restarting, or entering a scene during a rotation can yield a different feedback history from uninterrupted playback.
 
+Background energy gently changes tunnel drift, aurora folds, cloud advection, ribbon width, crystal scale and feedback flow, as well as luminance. Response zero removes these audio-driven changes while time-driven animation continues.
+
 Only `PreparedAudio.background` or LIVE's background-channel analyzers reach these renderers. The full narration mix is never analyzed. Motion continues in silence. Shader loops and particle counts are bounded. Transitions dispose obsolete GPU resources and keep at most two scene engines. New Three.js geometry/materials are disposed with each scene. All art is authored in code; no AI generation, microphone, network textures, or new runtime dependency is involved.
 
 ## Verification and release gates
+
+[Recorded results for 0.7.1](immersive-validation.md).
 
 - `npm test`: legacy and new settings, identity/engine count, bounded imports, LIVE save/open and Shorts multi-aspect controls.
 - `npm run build`: TypeScript and production assets.
@@ -43,3 +47,11 @@ Only `PreparedAudio.background` or LIVE's background-channel analyzers reach the
 Tests create disposable profiles and files under ignored `output/playwright/` (or `ZENWAVE_QA_DIR`), never the user's saved sessions. `scripts/immersive-review-entry.ts` is QA-only and is not imported by the shipping app. The Windows visual-QA workflow runs tests, exports, UI and the real twenty-minute rehearsal. Release CI also checks the new render/UI/export paths before producing its draft packages. Physical older Intel Mac/PC hardware and actual TikTok capture still need user-device checks; hosted Windows graphics checks cannot establish the performance of those computers.
 
 Ship through the existing `zenwave-studio-v` release channel. Keep the previous app and the same user-data profile. An update adds scenes; it does not rewrite saved playlists to include them or migrate the separate Swift studio's history.
+
+## Adding the next collection
+
+1. Assign a new permanent ID and scene metadata in `src/core/visualDesign.ts`. Never reuse an existing ID for a different scene. `src/main.tsx` registers these entries in the shared catalog, which supplies all visual selectors.
+2. Implement the scene using the session clock and background-only audio input. Use a GLSL field in `immersive.glsl`, a dedicated Three.js renderer, or an original feedback preset in `immersivePresets.ts`; add renderer routing when introducing a new Three.js scene class. Keep GPU work bounded and provide a lighter detail path.
+3. Preserve optional `visualDesign` settings and resource disposal. Keep captions, logos and calls to action in their existing composition layers so the scene can be reused across formats.
+4. Expand the catalog assertions intentionally, then run the rendering, controls, UI, MP4 and long-session checks on Mac and Windows. The playlist parser can retain up to 64 unique IDs, so all 35 current visuals fit without dropping the final selections.
+5. Bump the desktop version, build the three platform archives, verify the physical Mac package and publish through the existing updater channel. New IDs are available after updating; existing saved playlists continue to contain their original selections.

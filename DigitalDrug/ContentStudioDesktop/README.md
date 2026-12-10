@@ -1,6 +1,6 @@
 # ZenWave Studio · Mac and Windows
 
-A shared offline desktop studio built alongside the original Swift app in `../ContentStudio`. Version 0.2 adds hosted LIVE sessions to the recording/export workflow. Windows builds are tested locally; Mac builds still need native verification. This is not full feature parity with the Swift studio.
+A shared offline desktop studio for macOS and Windows, built alongside the original Swift app in `../ContentStudio`. It includes recording exports, Shorts Studio and hosted LIVE sessions. The two studios have separate release channels and settings; the shared studio does not yet have full feature parity with the Swift studio. See the [immersive library guide](docs/immersive-library.md) for current visual controls and verification scope.
 
 ### Immersive journeys (0.7.1)
 
@@ -36,7 +36,7 @@ For interface development, run `npm run dev` and open the local URL. That browse
 ## Make a video
 
 1. Choose a recording. Search covers titles and subtitles.
-2. Choose from 26 visuals: six sacred geometry scenes, eight ZenWave showcase effects, four space journeys, six MilkDrop classics and two Three.js story scenes. The same catalog is available in recording preview, MP4 export, each LIVE block and automatic rotation. See the [narrated story and LIVE implementation plan](docs/story-live-plan.md).
+2. Choose from 35 visuals: eight Immersive journeys, six sacred geometry scenes, eight ZenWave showcase effects, four space journeys, six MilkDrop classics, two Three.js story scenes and the dimensional ZenWave brand model. The same catalog is available in recording preview, MP4 export, each LIVE block and automatic rotation. See the [narrated story and LIVE implementation plan](docs/story-live-plan.md).
 3. Optionally add Delta (100/103 Hz), Theta (200/207 Hz), or Alpha (400/410 Hz) stereo tones and one of seven nature sounds. Levels share a background gain budget; narration is kept separate from motion analysis.
 4. Play, pause, or seek the preview. Enable captions and the wordmark as needed. Morning/evening captions are estimates and are identified in the interface.
 5. Choose portrait, square, or landscape; 720p or 1080p; and the full recording or its first 10/30 seconds.
@@ -71,7 +71,7 @@ npm run dist:mac   # macOS DMG for this Mac's architecture, run on a Mac
 
 On Windows, the unpacked application is `release/win-unpacked/ZenWave Studio.exe`. Keep the whole folder together. For Mac, use a native arm64 Node installation on Apple Silicon or native x64 Node on Intel; Electron and FFmpeg must have the same architecture. Build separately on each architecture rather than changing only Electron's target architecture. Mac releases use ad-hoc signatures and verified personal app updates. Developer ID notarization is not configured.
 
-The optional GitHub Actions workflow builds Windows x64, Mac arm64 and Mac Intel separately and retains installers and QA artifacts. It has not been run from this checkout. The native Mac build and playback still need verification on Mac hardware.
+The GitHub Actions release workflow builds Windows x64, Mac arm64 and Mac Intel packages separately and retains installers and QA artifacts. Hosted Mac runners validate packaging, signatures, CPU architectures and updates; graphics checks run on a physical Mac. Windows CI also exercises actual rendering and exports. See the [verification commands and hardware limits](docs/immersive-library.md#verification-and-release-gates).
 
 ## Checks
 
@@ -251,11 +251,11 @@ Preview samples enter immediately, independent of session timing. Draft edits re
 
 The studio header now uses the same transparent cyan/violet triangle mark as the website header. The existing branding switch now controls a combined triangle and ZenWave wordmark on recording exports, ordinary LIVE output and Chakra Journey output, respecting LIVE right/bottom margins. Existing saved sessions retain their branding preference.
 
-**ZenWave 3D Signal** appears under ZenWave brand visuals in every visual selector and rotation playlist, including Quick Relax (now 21 curated visuals; 27 total visuals). It uses the original website hero Blender mesh, exported to a 5.6 MB GLB with 32 meshes and 115,482 vertices. Runtime rotation, small surface movement and cyan/violet shading respond to background audio; narration remains excluded from visual analysis. Animation uses the session clock, supporting pause, resume and deterministic export.
+**ZenWave 3D Signal** appears under ZenWave brand visuals in every visual selector and rotation playlist, including Quick Relax (29 curated visuals and 35 total visuals as of 0.7.1). It uses the original website hero Blender mesh, exported to a 5.6 MB GLB with 32 meshes and 115,482 vertices. Runtime rotation, small surface movement and cyan/violet shading respond to background audio; narration remains excluded from visual analysis. Animation uses the session clock, supporting pause, resume and deterministic export.
 
 The app bundles `resources/Brand/zenwave-triangle.png`, `zenwave-signal.glb` and `provenance.json`, so playback requires neither Blender nor the website checkout. The website source files are untouched. `scripts/export-brand-model.py` records the Blender export recipe; run from the repository root with Blender opening `zenwave-signal-ritual/blender/zenwave-logo-hero-flow.blend`. Mesh-only export preserves the front orientation and reduces the largest surfaces to 18% of their original density. The source filename and SHA256 are recorded in provenance.
 
-`node scripts/verify-desktop.mjs --brand` performs a real 10-second 720p MP4 export with the 3D visual and logo overlay. `verify:visuals` covers the new model in LIVE, catalog/Quick Relax inclusion and cross-engine rotation. `verify:chakra` covers the shared logo on the chakra scene. Native Mac execution remains to be verified on a Mac.
+`node scripts/verify-desktop.mjs --brand` performs a real 10-second 720p MP4 export with the 3D visual and logo overlay. `verify:visuals` covers the new model in LIVE, catalog/Quick Relax inclusion and cross-engine rotation. `verify:chakra` covers the shared logo on the chakra scene. Current Mac and Windows validation scope is documented in the [immersive library guide](docs/immersive-library.md).
 
 Quick Relax now enables the triangle + wordmark by default; turn off ZenWave logo & wordmark for an unbranded output. Previously saved sessions keep their own switch setting.
 
