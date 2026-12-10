@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import { IMMERSIVE_VISUALS } from '../src/core/visualDesign.ts';
 import { starterSession, newBlock } from '../src/live/model.ts';
 const require=createRequire(import.meta.url),{_electron}=require('playwright');
-const root=fileURLToPath(new URL('../',import.meta.url)),temp=await mkdtemp(path.join(os.tmpdir(),'zenwave-immersive-ui-'));
+const root=path.resolve(fileURLToPath(new URL('../',import.meta.url))),temp=await mkdtemp(path.join(os.tmpdir(),'zenwave-immersive-ui-'));
 const output=process.env.ZENWAVE_QA_DIR??path.join(root,'output/playwright/immersive-ui');await mkdir(output,{recursive:true});
 const packaged=!!(process.env.ZENWAVE_WINDOWS_EXE||process.env.ZENWAVE_PACKAGED_APP);
 const executablePath=process.env.ZENWAVE_WINDOWS_EXE??(process.env.ZENWAVE_PACKAGED_APP?path.join(process.env.ZENWAVE_PACKAGED_APP,'Contents/MacOS/ZenWave Studio'):require('electron'));
 const app=await _electron.launch({executablePath,args:[...(packaged?[]:[root]),'--user-data-dir='+path.join(temp,'profile')],cwd:root});
 const errors=[];
 try{
-  const page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));
+  const page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.getByRole('button',{name:'Export MP4',exact:true}).waitFor();
   await writeFile(path.join(output,'recordings-accessibility.yaml'),await page.locator('body').ariaSnapshot());
   const ready=()=>page.waitForFunction(()=>!document.querySelector('.export-button').disabled);

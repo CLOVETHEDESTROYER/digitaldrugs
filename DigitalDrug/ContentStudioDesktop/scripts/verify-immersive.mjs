@@ -8,7 +8,7 @@ import { build } from 'vite';
 import { IMMERSIVE_VISUALS } from '../src/core/visualDesign.ts';
 import { starterSession, newBlock } from '../src/live/model.ts';
 const require = createRequire(import.meta.url), { _electron } = require('playwright');
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url))); 
 const folder = await mkdtemp(path.join(os.tmpdir(), 'zenwave-immersive-'));
 const output = process.env.ZENWAVE_QA_DIR ?? path.join(root, 'output/playwright/immersive');
 await mkdir(output, { recursive: true });
@@ -120,6 +120,11 @@ try {
     await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='Play session'&&!b.disabled));
     const clean=(await app.windows()).find(p=>p.url().includes('view=live-output'));
     clean.on('pageerror',e=>errors.push(e.message));
+    await clean.evaluate(()=>{
+      window.journeyFrames=0;
+      const draw=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(...args){if(this.canvas===document.querySelector('canvas'))window.journeyFrames++;return draw.apply(this,args);};
+    });
     await page.getByRole('button',{name:'Play session',exact:true}).click();
     const soak=[];const started=Date.now();
     for(;;){
@@ -128,7 +133,8 @@ try {
       const frame=await clean.locator('canvas').evaluate(c=>{
         const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let lit=0,hash=0;
         for(let i=0;i<d.length;i+=16){if(Math.max(d[i],d[i+1],d[i+2])>35)lit++;hash=(hash*31+d[i]+d[i+1])>>>0;}
-        return {lit:lit/(d.length/16),hash};
+        const frames=window.journeyFrames;window.journeyFrames=0;
+        return {lit:lit/(d.length/16),hash,frames,heapBytes:performance.memory?.usedJSHeapSize};
       });
       soak.push({wallSeconds:(Date.now()-started)/1000,state,frame});
       await writeFile(path.join(output,'soak-progress.json'),JSON.stringify({platform:process.platform,arch:process.arch,samples:soak,errors},null,2));

@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { build } from 'vite';
 import { IMMERSIVE_VISUALS } from '../src/core/visualDesign.ts';
 const require=createRequire(import.meta.url),{_electron}=require('playwright');
-const root=fileURLToPath(new URL('../',import.meta.url));
+const root=path.resolve(fileURLToPath(new URL('../',import.meta.url)));
 const temp=await mkdtemp(path.join(os.tmpdir(),'zenwave-journey-export-'));
 const output=process.env.ZENWAVE_QA_DIR??path.join(root,'output/playwright/immersive-exports');await mkdir(output,{recursive:true});
 await build({configFile:false,publicDir:false,logLevel:'error',build:{outDir:path.join(temp,'bundle'),lib:{entry:path.join(root,'scripts/immersive-review-entry.ts'),name:'ZenWaveReview',formats:['iife'],fileName:()=>'review.js'},minify:false}});
