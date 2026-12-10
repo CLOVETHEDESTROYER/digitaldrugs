@@ -14,4 +14,6 @@ Validated on December 10, 2026 against `zenwave-studio-v0.7.1` (`5ffb9c5`). Subs
 
 These checks prove the tested Mac/Windows paths, not a frame-rate guarantee on other GPUs. Intel rendering/encoding was exercised through Rosetta on Apple Silicon; an actual older Intel GPU and actual TikTok LIVE Studio capture still need destination-device checks. The LIVE rehearsal uses Light detail; Balanced detail is covered by the render/export corpus.
 
+The installed Mac app was updated from 0.3.5 to 0.7.1 through its real updater. A private profile snapshot was retained, the new version confirmed startup, and existing stored setting/session/draft values were verified after installation. The updater retained the previous application. Unrelated local iOS changes and staged assets were preserved.
+
 See [the library guide](immersive-library.md) for controls, commands and the process for adding future scenes.
