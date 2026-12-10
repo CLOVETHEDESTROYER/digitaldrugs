@@ -1,6 +1,6 @@
 import type { Cue, Recording, Settings } from './core/model';
 import type { LiveCommand, LiveSession, LiveState } from './live/model';
-export type VisualPreset = { id: string; title: string; collection?: string; authorPreset: string; preset?: unknown };
+export type VisualPreset = { id: string; title: string; collection?: string; engine?: 'shader' | 'three' | 'butterchurn'; authorPreset: string; preset?: unknown };
 export type ExportRequest = { recording: Recording; settings: Settings | Record<string, unknown>; duration: number; width: number; height: number; fps?: 30 | 60; encoder?: 'cpu' | 'gpu'; useBatchFolder?: boolean; audio: ArrayBuffer; srt: string; postText?: string };
 export interface DesktopBridge {
   appInfo(): Promise<{ version: string; platform: string }>;

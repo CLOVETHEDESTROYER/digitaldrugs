@@ -1,3 +1,4 @@
+import { VisualDesignControls } from '../components/VisualDesignControls';
 import { AudioPreview, type AudioPreviewHandle } from './AudioPreview';
 import { chakraJourneySession } from './chakraSession';
 import { ChakraJourneyControls } from './ChakraJourneyControls';
@@ -77,7 +78,7 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
         previousJourneySession.current = session; setCanRestoreJourney(true);
         try { localStorage.setItem('zenwave.live.beforeJourney.v1', JSON.stringify(session)); } catch { /* The in-memory backup remains available. */ }
       }
-      const curated = window.ZenWavePresets.filter(item => ['space', 'story', 'sacred', 'showcase', 'brand'].includes(item.collection ?? ''));
+      const curated = window.ZenWavePresets.filter(item => ['space', 'story', 'sacred', 'showcase', 'brand', 'immersive'].includes(item.collection ?? ''));
       const chakraPreset = chakraJourneySession();
       chakraPreset.settings = { ...chakraPreset.settings, beat: session.settings.beat, beatLevel: session.settings.beatLevel, nature: session.settings.nature, natureLevel: session.settings.natureLevel };
       chakraPreset.natureRotation = { ...session.natureRotation };
@@ -138,6 +139,7 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
       <aside className="live-inspector" ref={inspector}><ChakraJourneyControls session={session} disabled={busy || running} onChange={setSession} onRestore={canRestoreJourney ? restorePreviousJourney : undefined} /><BlockEditor rotating={session.settings.rotation.enabled || session.chakraJourney.enabled} block={block} recordings={recordings} disabled={busy || running} onChange={next => setSession({ ...session, blocks: session.blocks.map(b => b.id === next.id ? next : b) })} />
         <section><h2>Animation rotation</h2><fieldset disabled={busy || running || session.chakraJourney.enabled}>
           <label className="live-field">Starting visual<select aria-label="Starting visual" value={session.settings.visual} onChange={event => settings('visual', event.target.value)}><VisualOptions /></select></label>
+          <VisualDesignControls value={session.settings.visualDesign} onChange={value => settings('visualDesign', value)} />
           <VisualRotationControls settings={session.settings} onChange={value => setSession({ ...session, settings: value })} />
         </fieldset>{session.settings.rotation.enabled && <p className="live-note">Rotation runs across queue blocks and repeated sessions. Its timer pauses with playback. Prepare the session to apply changes.</p>}</section>
         <section><h2>Host audio</h2>{session.blocks.some(item => item.kind === 'ambient') && <label className="check"><input type="checkbox" checked={session.beatInfo} disabled={busy} onChange={event => {

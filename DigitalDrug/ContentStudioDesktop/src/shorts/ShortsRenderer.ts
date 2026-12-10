@@ -104,13 +104,14 @@ export class ShortsRenderer {
       }
       return null;
     }
-    const key = `${this.width}x${this.height}:${visualId}`;
+    const key = `${this.width}x${this.height}:${visualId}:${JSON.stringify(project.visualDesign)}`;
     if (!this.backdropStudio || this.backdropKey !== key) {
       this.backdropStudio?.dispose();
       const dummyRecording: Recording = recording ?? {
         id: project.id, title: project.title, subtitle: project.subtitle, category: 'Shorts', fileName: '', timing: 'none', cues: [],
       };
       const settings: Settings = {
+        visualDesign: project.visualDesign,
         rotation: { enabled: false, interval: 240, fade: 8, visuals: [visualId] },
         visual: visualId, beat: project.beat, beatLevel: project.beatLevel, nature: '', natureLevel: 0,
         captions: false, branding: false, shape: project.shape, quality: project.quality, length: 'full',

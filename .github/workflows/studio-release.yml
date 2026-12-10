@@ -58,7 +58,7 @@ jobs:
       - run: npm run build
       - name: Verify recording and LIVE rendering
         if: matrix.target == 'win'
-        run: npm run verify:desktop && npm run verify:live
+        run: npm run verify:desktop && npm run verify:live && npm run verify:immersive && npm run verify:immersive-ui && npm run verify:immersive-export
       - name: Explain Mac graphics validation
         if: matrix.target == 'mac'
         run: echo 'Hosted Mac VMs do not expose WebGL2. Visual playback/export checks run on a physical Mac; this job validates unit tests, native packaging, signatures and updates.'

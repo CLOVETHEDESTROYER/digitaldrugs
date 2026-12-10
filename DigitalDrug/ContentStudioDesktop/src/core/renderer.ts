@@ -1,3 +1,7 @@
+import { ImmersiveRenderer } from './ImmersiveRenderer';
+import { CrystalRenderer } from './CrystalRenderer';
+import { immersivePreset } from './immersivePresets';
+import { restoreVisualDesign, type VisualDesign } from './visualDesign';
 import { drawBrand } from './branding';
 import { BrandVisualRenderer } from './BrandVisualRenderer';
 import { captionAt, type Recording, type Settings } from './model';
@@ -10,26 +14,32 @@ export type AudioLevels = { timeByteArray: Uint8Array; timeByteArrayL: Uint8Arra
 class VisualLayer {
   readonly canvas = document.createElement('canvas');
   private gl: WebGL2RenderingContext;
-  private story?: StoryVisualRenderer | BrandVisualRenderer;
+  private story?: StoryVisualRenderer | BrandVisualRenderer | ImmersiveRenderer | CrystalRenderer;
+  private lastTime?: number;
   private engine?: ReturnType<typeof window.butterchurn.default.createVisualizer>;
 
-  constructor(width: number, height: number, visual: VisualPreset) {
+  constructor(width: number, height: number, private visual: VisualPreset, private design: VisualDesign) {
     this.canvas.width = width; this.canvas.height = height;
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: visual.collection === 'brand' });
+    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: visual.collection === 'brand' || visual.engine === 'three' });
     if (!gl) throw new Error('WebGL 2 is unavailable. Update your graphics driver and try again.');
     this.gl = gl;
     try {
-      if (visual.collection === 'brand') this.story = new BrandVisualRenderer(this.canvas, gl);
+      if (visual.engine === 'shader') this.story = new ImmersiveRenderer(this.canvas, gl, visual.id, design);
+      else if (visual.engine === 'three') this.story = new CrystalRenderer(this.canvas, gl, design);
+      else if (visual.collection === 'brand') this.story = new BrandVisualRenderer(this.canvas, gl);
       else if (visual.collection === 'story' || visual.collection === 'sacred') this.story = new StoryVisualRenderer(this.canvas, gl, visual.id);
       else {
-        this.engine = window.butterchurn.default.createVisualizer(null, this.canvas, { width, height, meshWidth: 32, meshHeight: 24, pixelRatio: 1, textureRatio: 1 });
-        this.engine.loadPreset(visual.preset, 0);
+        this.engine = window.butterchurn.default.createVisualizer(null, this.canvas, { width, height, meshWidth: design.detail === 'light' && visual.collection === 'immersive' ? 20 : 32, meshHeight: design.detail === 'light' && visual.collection === 'immersive' ? 16 : 24, pixelRatio: 1, textureRatio: 1 });
+        this.engine.loadPreset(visual.engine === 'butterchurn' ? immersivePreset(visual.id, design) : visual.preset, 0);
       }
     } catch (error) { this.dispose(); throw error; }
   }
   render(time: number, levels: AudioLevels, delta: number) {
     this.story?.render(time, levels.timeByteArray);
-    this.engine?.render({ elapsedTime: delta, audioLevels: levels });
+    if (this.engine && !(this.visual.collection === 'immersive' && this.lastTime === time)) {
+      this.engine.render({ elapsedTime: delta * (this.visual.collection === 'immersive' ? this.design.speed : 1), audioLevels: levels });
+    }
+    this.lastTime = time;
   }
   dispose() {
     this.story?.dispose();
@@ -44,6 +54,7 @@ export class StudioRenderer {
   private layers = new Map<string, VisualLayer>();
   private left = new Uint8Array(1024);
   private right = new Uint8Array(1024);
+  private lastVisualTime?: number;
   constructor(private width: number, private height: number, private recording: Recording, private settings: Settings) {
     this.output.width = width; this.output.height = height;
     this.ctx = this.output.getContext('2d', { alpha: false })!;
@@ -61,6 +72,8 @@ export class StudioRenderer {
     // Pick a whole channel by power so opposite-phase stereo never cancels the analysis.
     const levels = presentation?.levels ?? { timeByteArray: leftPower >= rightPower ? this.left : this.right, timeByteArrayL: this.left, timeByteArrayR: this.right };
     const visualTime = presentation?.visualTime ?? time;
+    const delta = presentation?.delta ?? (this.lastVisualTime === undefined ? 1 / 30 : Math.max(0, visualTime - this.lastVisualTime));
+    this.lastVisualTime = visualTime;
     const catalog = window.ZenWavePresets;
     const transition = visualRotationAt(visualTime, this.settings.visual, this.settings.rotation, catalog.map(v => v.id));
     const required = new Set([transition.from, transition.to, ...(transition.warm ? [transition.warm] : [])]);
@@ -71,10 +84,10 @@ export class StudioRenderer {
     for (const id of required) {
       let layer = this.layers.get(id);
       if (!layer) {
-        layer = new VisualLayer(this.width, this.height, catalog.find(v => v.id === id)!);
+        layer = new VisualLayer(this.width, this.height, catalog.find(v => v.id === id)!, restoreVisualDesign(this.settings.visualDesign));
         this.layers.set(id, layer);
       }
-      layer.render(visualTime, levels, presentation?.delta ?? 1 / 30);
+      layer.render(visualTime, levels, delta);
     }
     const ctx = this.ctx, w = this.width, h = this.height;
     ctx.globalAlpha = 1;

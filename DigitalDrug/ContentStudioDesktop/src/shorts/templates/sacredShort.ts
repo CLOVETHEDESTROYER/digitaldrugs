@@ -22,10 +22,11 @@ export class SacredShortLayer {
     recording: Recording,
     project: ShortProject,
   ) {
-    const nextKey = `${w}x${h}:${recording.id}:${project.visualId}`;
+    const nextKey = `${w}x${h}:${recording.id}:${project.visualId}:${JSON.stringify(project.visualDesign)}`;
     if (!this.studio || this.key !== nextKey) {
       this.studio?.dispose();
       const settings: Settings = {
+        visualDesign: project.visualDesign,
         rotation: { enabled: false, interval: 240, fade: 8, visuals: [project.visualId] },
         visual: project.visualId,
         beat: project.beat,

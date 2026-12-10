@@ -137,3 +137,8 @@
 .shorts-gen-notice { color: #c7dbbf; }
 .shorts-gen-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 @media (max-width: 680px) { .shorts-gen-grid { grid-template-columns: 1fr; } }
+
+.visual-design { margin: 16px 0; padding: 12px; border: 1px solid #38424a; border-radius: 10px; min-width: 0; }
+.visual-design legend { padding: 0 6px; font-size: .86rem; color: #c9dedd; }
+.visual-design select, .visual-design input[type=range] { width: 100%; }
+.visual-design button { margin-top: 8px; }

@@ -1,6 +1,6 @@
 {
   "name": "zenwave-studio-desktop",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Offline ZenWave video studio for Windows and macOS",
   "author": "ZenWave",
@@ -27,7 +27,11 @@
     "verify:sustain": "node scripts/verify-chakra-sustain.mjs",
     "verify:preview": "node scripts/verify-audio-preview.mjs",
     "verify:brand": "node scripts/verify-desktop.mjs --brand",
-    "verify:brand-depth": "node scripts/verify-brand-depth.mjs"
+    "verify:brand-depth": "node scripts/verify-brand-depth.mjs",
+    "verify:immersive": "node scripts/verify-immersive.mjs",
+    "verify:immersive-ui": "node scripts/verify-immersive-ui.mjs",
+    "verify:immersive-export": "node scripts/verify-immersive-export.mjs",
+    "verify:immersive-soak": "node scripts/verify-immersive.mjs --soak"
   },
   "dependencies": {
     "ffmpeg-static": "5.3.0",

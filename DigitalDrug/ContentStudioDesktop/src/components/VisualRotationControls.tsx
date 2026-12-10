@@ -1,5 +1,6 @@
 import type { Settings } from '../core/model';
 import { restoreRotation } from '../core/visualRotation';
+import { IMMERSIVE_VISUALS } from '../core/visualDesign';
 import { VISUAL_GROUPS, SACRED_VISUALS } from '../core/visualCatalog';
 
 export function VisualRotationControls({ settings, disabled = false, onChange }: {
@@ -12,6 +13,9 @@ export function VisualRotationControls({ settings, disabled = false, onChange }:
       const available = SACRED_VISUALS.filter(visual => window.ZenWavePresets.some(preset => preset.id === visual.id));
       if (available.length) onChange({ ...settings, visual: available[0].id, rotation: restoreRotation({ ...rotation, enabled: true, visuals: available.slice(1).map(visual => visual.id) }) });
     }}>Use sacred geometry playlist</button>
+    <button type="button" onClick={() => {
+      onChange({ ...settings, visual: IMMERSIVE_VISUALS[0].id, rotation: restoreRotation({ ...rotation, enabled: true, interval: 180, fade: 12, visuals: IMMERSIVE_VISUALS.slice(1).map(v => v.id) }) });
+    }}>Use immersive journey playlist</button>
     <label className="check"><input type="checkbox" checked={rotation.enabled} onChange={event => update({ enabled: event.target.checked })} />Rotate animations automatically</label>
     {rotation.enabled && <>
       <label className="live-field">Minutes between transitions<input aria-label="Minutes between transitions" type="number" min="0.1" max="60" step="0.1" value={rotation.interval / 60} onChange={event => {

@@ -30,10 +30,10 @@ try {
   const page = await app.firstWindow(); watch(page);
   await page.getByRole('button', { name: 'Export MP4', exact: true }).waitFor();
   const catalog = await page.evaluate(() => window.ZenWavePresets.map(({ id, title, collection }) => ({ id, title, collection })));
-  assert.equal(catalog.length, 27); assert.equal(new Set(catalog.map(v => v.id)).size, 27);
-  const added = catalog.filter(v => v.collection === 'sacred' || v.collection === 'showcase' || v.collection === 'brand');
-  assert.equal(added.length, 15);
-  assert.equal(await page.getByRole('combobox', { name: 'Visual', exact: true }).locator('option').count(), 27);
+  assert.equal(catalog.length, 35); assert.equal(new Set(catalog.map(v => v.id)).size, 35);
+  const added = catalog.filter(v => v.collection === 'sacred' || v.collection === 'showcase' || v.collection === 'brand' || v.collection === 'immersive');
+  assert.equal(added.length, 23);
+  assert.equal(await page.getByRole('combobox', { name: 'Visual', exact: true }).locator('option').count(), 35);
   await page.getByRole('button', { name: 'Live sessions', exact: true }).click();
   await page.getByRole('button', { name: 'Use sacred geometry playlist', exact: true }).click();
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('zenwave.live.v1')));
@@ -96,7 +96,7 @@ try {
   await page.getByRole('button', { name: 'Pause session', exact: true }).waitFor();
   const quick = await page.evaluate(() => JSON.parse(localStorage.getItem('zenwave.live.v1')));
   const quickVisuals = new Set([quick.settings.visual, ...quick.settings.rotation.visuals]);
-  assert.equal(quickVisuals.size, 21);
+  assert.equal(quickVisuals.size, 29);
   for (const visual of added) assert.ok(quickVisuals.has(visual.id));
   await page.getByRole('button', { name: 'Pause session', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -104,5 +104,5 @@ try {
   await page.screenshot({ path: path.join(output, 'sacred-live-narrow.png'), fullPage: true });
   assert.deepEqual(errors, []);
   await writeFile(path.join(output, 'visuals-result.json'), JSON.stringify(results, null, 2));
-  console.log('27 catalog visuals, all 15 extended LIVE effects including the 3D brand model, sacred playlist/save, mixed-engine rotation, pause/resume and narrow layout pass without renderer errors. ' + output);
+  console.log('35 catalog visuals, all 23 extended LIVE effects including the 3D brand model, sacred playlist/save, mixed-engine rotation, pause/resume and narrow layout pass without renderer errors. ' + output);
 } finally { await app.close(); }

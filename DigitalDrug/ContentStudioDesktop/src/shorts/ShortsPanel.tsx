@@ -1,3 +1,4 @@
+import { VisualDesignControls } from '../components/VisualDesignControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { VisualOptions } from '../components/VisualOptions';
@@ -535,7 +536,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
   const totalDuration = audio?.duration ?? project.duration;
   const curatedBackdrops = useMemo(
-    () => (window.ZenWavePresets ?? []).filter(v => ['space', 'sacred', 'story', 'showcase'].includes(v.collection ?? '')).map(v => v.id),
+    () => (window.ZenWavePresets ?? []).filter(v => ['space', 'sacred', 'story', 'showcase', 'immersive'].includes(v.collection ?? '')).map(v => v.id),
     [],
   );
 
@@ -915,6 +916,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
         {/* Right column: Brand Kit, Visuals, Audio & Export */}
         <aside className="inspector" aria-label="Shorts brand and export settings">
+          <VisualDesignControls value={project.visualDesign} disabled={exporting} onChange={value => update('visualDesign', value)} />
           <fieldset disabled={exporting}>
             <section>
               <h2>Template &amp; brand kit</h2>

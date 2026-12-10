@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import LiveOutput from './live/LiveOutput';
 import './styles.css';
+import { IMMERSIVE_VISUALS } from './core/visualDesign';
 import { storyVisuals } from './core/storyVisuals';
 import { StudioReady, StudioRecovery } from './components/StudioRecovery';
-window.ZenWavePresets = [...(window.ZenWavePresets ?? []), ...storyVisuals];
+window.ZenWavePresets = [...(window.ZenWavePresets ?? []), ...storyVisuals, ...IMMERSIVE_VISUALS.map(({ id, title, engine }) => ({ id, title, engine, collection: 'immersive', authorPreset: `ZenWave original · ${engine === 'shader' ? 'GLSL' : engine === 'three' ? 'Three.js' : 'Butterchurn feedback'}` }))];
 void loadBrandAssets().then(() => {
 createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).get('view') === 'live-output' ? <LiveOutput /> : <StudioReady><StudioRecovery><App /></StudioRecovery></StudioReady>);
 

@@ -1,0 +1,38 @@
+/** Portable, optional settings. Missing fields preserve older sessions and receipts. */
+export const VISUAL_PALETTES = [
+  { id: 'original', title: 'Scene original', colors: ['#26d9d1', '#8255ed', '#ffc778'] },
+  { id: 'aurora', title: 'Aurora · mint / violet', colors: ['#29efbb', '#7755ff', '#adf5ed'] },
+  { id: 'cosmic', title: 'Cosmic · cyan / magenta', colors: ['#21bcff', '#e33ac9', '#ffb972'] },
+  { id: 'ember', title: 'Ember · gold / copper', colors: ['#ffb535', '#dc4960', '#ffe7ba'] },
+  { id: 'ocean', title: 'Ocean · teal / sapphire', colors: ['#20dccf', '#3055d9', '#a6e7ff'] },
+  { id: 'rose', title: 'Rose quartz · pink / lavender', colors: ['#ed83b9', '#9379ef', '#ffe1cf'] },
+] as const;
+export type VisualDesign = { palette: string; speed: number; depth: number; movement: number; response: number; detail: 'balanced' | 'light' };
+export const DEFAULT_VISUAL_DESIGN: VisualDesign = { palette: 'original', speed: 1, depth: 1, movement: 1, response: .65, detail: 'balanced' };
+export function restoreVisualDesign(input: unknown): VisualDesign {
+  const result = { ...DEFAULT_VISUAL_DESIGN };
+  if (!input || typeof input !== 'object') return result;
+  const value = input as Record<string, unknown>;
+  if (VISUAL_PALETTES.some(p => p.id === value.palette)) result.palette = value.palette as string;
+  for (const key of ['speed', 'depth', 'movement', 'response'] as const) {
+    if (typeof value[key] === 'number' && Number.isFinite(value[key])) {
+      const min = key === 'response' || key === 'movement' ? 0 : .25;
+      result[key] = Math.max(min, Math.min(key === 'response' ? 2 : 2.5, value[key]));
+    }
+  }
+  if (value.detail === 'light') result.detail = 'light';
+  return result;
+}
+export const IMMERSIVE_VISUALS = [
+  { id: 'immersive-cathedral', title: 'Gravitational Cathedral', engine: 'shader', scene: 0, colors: ['#31c9e8', '#7251dc', '#ffc789'] },
+  { id: 'immersive-aurora', title: 'Aurora River', engine: 'shader', scene: 1, colors: ['#25e0b6', '#7a57ed', '#acecf3'] },
+  { id: 'immersive-crystal', title: 'Crystal Observatory', engine: 'three', scene: 2, colors: ['#65d9f2', '#a575eb', '#ffdc9a'] },
+  { id: 'immersive-nursery', title: 'Stellar Nursery', engine: 'shader', scene: 3, colors: ['#2ba5cc', '#bb4f99', '#ffe4ba'] },
+  { id: 'immersive-opal', title: 'Liquid Opal', engine: 'butterchurn', scene: 4, colors: ['#44ded6', '#b46dd3', '#f5cea1'] },
+  { id: 'immersive-mosaic', title: 'Infinite Mosaic', engine: 'butterchurn', scene: 5, colors: ['#35bfe4', '#9278ee', '#ffd48c'] },
+  { id: 'immersive-silk', title: 'Silk Galaxy', engine: 'shader', scene: 6, colors: ['#4fc8d3', '#b968d9', '#fbd1a2'] },
+  { id: 'immersive-garden', title: 'Resonance Garden', engine: 'butterchurn', scene: 7, colors: ['#70deab', '#9275e1', '#ffe2ad'] },
+] as const;
+export function visualColors(id: string, design: VisualDesign): readonly string[] {
+  return (design.palette === 'original' ? IMMERSIVE_VISUALS.find(v => v.id === id)?.colors : VISUAL_PALETTES.find(p => p.id === design.palette)?.colors) ?? VISUAL_PALETTES[0].colors;
+}

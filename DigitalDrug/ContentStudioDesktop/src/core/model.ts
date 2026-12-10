@@ -1,7 +1,9 @@
+import { restoreVisualDesign, type VisualDesign } from './visualDesign.ts';
 import { DEFAULT_ROTATION, restoreRotation, type VisualRotation } from './visualRotation.ts';
 export type Cue = { start: number; end: number; text: string };
 export type Recording = { id: string; title: string; subtitle: string; category: string; fileName: string; timing: string; cues: Cue[]; duration?: number; metadata?: { storyMode: string; author: string; narrator: string; edition: string; rights: string; script: string; sources: string[] } };
 export type Settings = {
+  visualDesign?: VisualDesign;
   rotation: VisualRotation;
   visual: string; beat: 'off' | 'delta' | 'theta' | 'alpha'; beatLevel: number;
   nature: string; natureLevel: number; captions: boolean; branding: boolean;
@@ -49,6 +51,7 @@ export function restoreSettings(input: unknown): Settings {
   if (!input || typeof input !== 'object') return result;
   const value = input as Record<string, unknown>;
   result.rotation = restoreRotation(value.rotation);
+  if (value.visualDesign !== undefined) result.visualDesign = restoreVisualDesign(value.visualDesign);
   if (typeof value.visual === 'string' && value.visual.length < 100) result.visual = value.visual;
   if (typeof value.beat === 'string' && Object.hasOwn(BEATS, value.beat)) result.beat = value.beat as Settings['beat'];
   if (typeof value.nature === 'string' && NATURE.some(n => n.id === value.nature)) result.nature = value.nature;

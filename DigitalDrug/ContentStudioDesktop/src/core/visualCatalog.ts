@@ -1,4 +1,5 @@
 export const VISUAL_GROUPS = [
+  { id: 'immersive', title: 'Immersive journeys · new' },
   { id: 'brand', title: 'ZenWave brand visuals' },
   { id: 'sacred', title: 'Sacred geometry' },
   { id: 'space', title: 'ZenWave space journeys' },

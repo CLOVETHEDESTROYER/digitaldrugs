@@ -1,0 +1,43 @@
+name: Immersive visual QA
+on:
+  push:
+    branches: ['codex/immersive-journeys']
+    paths: ['DigitalDrug/ContentStudioDesktop/**', '.github/workflows/studio-visual-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.protectNTFS
+      GIT_CONFIG_VALUE_0: 'false'
+      ZENWAVE_QA_DIR: ${{ github.workspace }}/DigitalDrug/ContentStudioDesktop/output/immersive-windows
+    defaults:
+      run:
+        working-directory: DigitalDrug/ContentStudioDesktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            DigitalDrug/ContentStudioDesktop
+            DigitalDrug/ContentStudio
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: DigitalDrug/ContentStudioDesktop/package-lock.json
+      - run: npm ci
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - run: npm run verify:immersive-ui
+      - run: npm run verify:immersive-export
+      - run: npm run verify:immersive-soak
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: immersive-windows-evidence
+          path: DigitalDrug/ContentStudioDesktop/output/immersive-windows/

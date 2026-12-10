@@ -1,3 +1,4 @@
+import { restoreVisualDesign, type VisualDesign } from '../core/visualDesign.ts';
 import type { BrandThemeId, SafeZonePlatform } from './brandTheme.ts';
 import { LOOP_MOTIFS, type BreathRhythmId, type LoopMotifId } from './contentCatalog.ts';
 import { ATMOSPHERE_OPTIONS, type AtmosphereId } from './overlays.ts';
@@ -81,6 +82,7 @@ export const SHORT_CHAKRAS: ChakraNodeSpec[] = [
 export type BreathVisualId = 'sun-vessel' | 'lungs' | 'orb';
 
 export type ShortProject = {
+  visualDesign?: VisualDesign;
   id: string;
   title: string;
   subtitle: string;
@@ -1029,6 +1031,7 @@ export function restoreShortProject(input: unknown): ShortProject {
   const base = cloneShortPreset(SHORT_PRESETS[0].id);
   if (!input || typeof input !== 'object') return base;
   const v = input as Record<string, unknown>;
+  if (v.visualDesign !== undefined) base.visualDesign = restoreVisualDesign(v.visualDesign);
   if (typeof v.id === 'string' && v.id.length < 80) base.id = v.id;
   if (typeof v.title === 'string' && v.title.length < 120) base.title = v.title;
   if (typeof v.subtitle === 'string' && v.subtitle.length < 240) base.subtitle = v.subtitle;
