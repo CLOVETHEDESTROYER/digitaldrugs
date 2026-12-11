@@ -2,7 +2,7 @@ import { drawBrand } from '../core/branding';
 import { drawBeatPopup } from './beatInfo';
 import type { BreathBlock, LiveSession, Span, Timeline } from './model';
 
-export const PHASE_LABELS = { settle: 'Settle in', inhale: 'Breathe in', hold: 'Hold gently', exhale: 'Breathe out', pause: 'Pause gently', finish: 'Breathe naturally', mantra: 'Manifestation', rest: 'Let it settle', reflection: 'Reflection', ambient: 'Relaxation' };
+export const PHASE_LABELS = { settle: 'Settle in', inhale: 'Breathe in', hold: 'Hold gently', exhale: 'Breathe out', pause: 'Pause gently', finish: 'Breathe naturally', mantra: 'Manifestation', rest: 'Let it settle', reflection: 'Reflection', ambient: 'Relaxation', chakra: 'Chakra practice' };
 function lines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, lineHeight: number) {
   const result: string[] = []; let line = '';
   for (const word of text.split(/\s+/)) {
@@ -12,7 +12,7 @@ function lines(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   if (line) result.push(line);
   result.forEach((value, i) => ctx.fillText(value, x, y + (i - (result.length - 1) / 2) * lineHeight, width));
 }
-export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Span, time: number, options: { timed?: { title: string; caption: string }; active: boolean; natural: boolean; caption: string; session: LiveSession; finished: boolean; popupTime?: number }) {
+export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Span, time: number, options: { timed?: { title: string; caption: string }; illustrated?: boolean; active: boolean; natural: boolean; caption: string; session: LiveSession; finished: boolean; popupTime?: number }) {
   const ctx = canvas.getContext('2d')!, fullWidth = canvas.width, fullHeight = canvas.height;
   const w = fullWidth * (1 - options.session.layout.right / 100), h = fullHeight * (1 - options.session.layout.bottom / 100), scale = w / 720;
   const block = timeline.session.blocks[span.block];
@@ -34,7 +34,12 @@ export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Sp
     }
     return;
   }
-  ctx.fillStyle = 'rgba(5,12,16,.58)'; ctx.fillRect(0, 0, fullWidth, fullHeight);
+  if (options.illustrated) {
+    const shade = ctx.createLinearGradient(0, 0, 0, fullHeight);
+    shade.addColorStop(0, 'rgba(5,12,16,.55)'); shade.addColorStop(.3, 'transparent');
+    shade.addColorStop(.6, 'transparent'); shade.addColorStop(1, 'rgba(5,12,16,.8)'); ctx.fillStyle = shade;
+  } else ctx.fillStyle = 'rgba(5,12,16,.58)';
+  ctx.fillRect(0, 0, fullWidth, fullHeight);
   ctx.textAlign = 'center'; ctx.fillStyle = '#d8e8d4'; ctx.font = `500 ${21 * scale}px sans-serif`;
   ctx.fillText(options.session.name, w / 2, h * 0.08, w * 0.77);
   ctx.fillStyle = '#faf8f1'; ctx.font = `500 ${31 * scale}px sans-serif`;
@@ -68,7 +73,7 @@ export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Sp
     }
   } else {
     ctx.fillStyle = '#faf8f1'; ctx.font = `${43 * scale}px Georgia, serif`;
-    lines(ctx, options.caption || (block.kind === 'story' ? '' : span.phase === 'rest' ? 'Let this intention settle.' : 'Make room for your intention.'), w / 2, h * 0.46, w * 0.76, 58 * scale);
+    lines(ctx, options.caption || (block.kind === 'story' ? '' : span.phase === 'rest' ? 'Let this intention settle.' : 'Make room for your intention.'), w / 2, h * (options.illustrated ? .74 : .46), w * 0.76, 58 * scale);
     ctx.fillStyle = '#c6d8d0'; ctx.font = `${22 * scale}px sans-serif`;
     ctx.fillText(block.kind === 'story' ? '' : block.kind === 'mantra' ? span.phase === 'mantra' ? `Repetition ${span.repeat} of ${block.repeats}` : 'Breathe naturally' : 'Take a moment. Share if you wish.', w / 2, h * 0.66, w * 0.80);
   }

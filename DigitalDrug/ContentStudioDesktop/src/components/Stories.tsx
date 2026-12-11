@@ -52,7 +52,7 @@ export function Stories({ onImport, onClose }: { onImport: (recording: Recording
         const item = await window.studio!.importStory({ schemaVersion: 1, title, author, rights, storyMode: mode, cues: [] });
         if (item) onImport(item);
       })}>Choose narration audio</button>
-      <p>Import chapters up to ten minutes. A story package is a JSON manifest beside its audio file, with optional timed captions.</p>
+      <p>Import chapters up to ten minutes. A story package is a JSON manifest beside its audio file, with optional timed captions. After import, select “Narration timing &amp; scenes” in the recording library to add word timings and layered landscapes.</p>
     </fieldset>
     <fieldset disabled={busy}><legend>Produce a story</legend>
       <label>Local engine URL<input value={url} onChange={e => setUrl(e.target.value)} /></label>

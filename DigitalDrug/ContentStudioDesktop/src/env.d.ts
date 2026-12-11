@@ -1,4 +1,5 @@
 import type { Cue, Recording, Settings } from './core/model';
+import type { NarrationWord, StoryScene } from './core/storyTimeline';
 import type { LiveCommand, LiveSession, LiveState } from './live/model';
 export type VisualPreset = { id: string; title: string; collection?: string; engine?: 'shader' | 'three' | 'butterchurn'; authorPreset: string; preset?: unknown };
 export type ExportRequest = { recording: Recording; settings: Settings | Record<string, unknown>; duration: number; width: number; height: number; fps?: 30 | 60; encoder?: 'cpu' | 'gpu'; useBatchFolder?: boolean; audio: ArrayBuffer; srt: string; postText?: string };
@@ -9,6 +10,8 @@ export interface DesktopBridge {
   update(action: 'status' | 'check' | 'download' | 'install'): Promise<{ current: string; platform: string; canInstall: boolean; phase: string; message: string; version: string | null; notes: string; url: string }>;
   viewReleases(): Promise<void>;
   storyEngine(input: Record<string, unknown>): Promise<any>;
+  storyTimeline(input: { action: 'save'; id: string; cues: Cue[]; words: NarrationWord[]; scenes: StoryScene[] }): Promise<Recording>;
+  storyTimeline(input: { action: 'transcribe' | 'importWords'; id: string }): Promise<NarrationWord[] | null>;
   generateShortScript(input: Record<string, unknown>): Promise<{ raw: string }>;
   generateShortVoice(input: Record<string, unknown>): Promise<Recording>;
   generateShortImage(input: Record<string, unknown>): Promise<{ dataUrl: string }>;

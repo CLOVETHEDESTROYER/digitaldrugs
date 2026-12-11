@@ -1,6 +1,7 @@
 import { loadLibrary } from './core/library';
 import { useEffect, useRef, useState } from 'react';
 import { Stories } from './components/Stories';
+import { StoryTimelineEditor } from './components/StoryTimelineEditor';
 import { Inspector } from './components/Inspector';
 import { Preview } from './components/Preview';
 import { RecordingLibrary } from './components/RecordingLibrary';
@@ -18,6 +19,7 @@ function initialSettings() {
 }
 function RecordingStudio({ onModeChange }: { onModeChange: (mode: StudioMode) => void }) {
   const [storiesOpen, setStoriesOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [selected, setSelected] = useState('abundance');
   const [settings, setSettings] = useState(initialSettings);
@@ -74,12 +76,16 @@ function RecordingStudio({ onModeChange }: { onModeChange: (mode: StudioMode) =>
     }
   }
   return <div className="app-shell">
+    {timelineOpen && recording && <StoryTimelineEditor recording={recording} onClose={() => setTimelineOpen(false)} onSave={item => {
+      setRecordings(previous => previous.map(r => r.id === item.id ? { ...r, ...item, title: r.title } : r));
+      setTimelineOpen(false); setStatus('Narration timing and scene plan saved');
+    }} />}
     {storiesOpen && <Stories onClose={() => setStoriesOpen(false)} onImport={item => {
       void loadLibrary().then(setRecordings).catch(problem => setError(problem.message)); setSelected(item.id);
       setStoriesOpen(false); setStatus('Story imported');
     }} />}
     <AppHeader mode="recording" onModeChange={mode => { if (!exporting) onModeChange(mode); }}><button disabled={exporting || !window.studio} onClick={() => { studio.pause(); setStoriesOpen(true); }}>Stories & books</button><button className="export-button" disabled={exporting || studio.loading || !studio.audio || !window.studio || !!studio.error} onClick={exportVideo}>{exporting ? 'Exporting…' : 'Export MP4'}</button></AppHeader>
-    <div className="editor"><RecordingLibrary recordings={recordings} selected={recording?.id ?? ''} disabled={exporting} onSelect={setSelected} />
+    <div className="editor"><RecordingLibrary recordings={recordings} selected={recording?.id ?? ''} disabled={exporting} onSelect={setSelected} onEditStory={() => { studio.pause(); setTimelineOpen(true); }} />
       <Preview recording={recording} settings={settings} canvasRef={canvasRef} playing={studio.playing} loading={studio.loading} time={studio.time} duration={studio.audio?.duration ?? 0} disabled={exporting} onPlay={studio.play} onPause={studio.pause} onSeek={studio.seek} status={window.studio ? status : 'Browser preview · open the desktop app to export MP4'} error={error || studio.error} progress={progress} onCancel={() => { cancelled.current = true; setStatus('Cancelling export…'); }} exported={exported} onShow={() => { void window.studio?.showExport(); }} />
       <Inspector settings={settings} disabled={exporting} onChange={setSettings} />
     </div>

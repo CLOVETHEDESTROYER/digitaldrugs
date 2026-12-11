@@ -1,5 +1,5 @@
-import { defaultChakraJourney, parseChakraJourney, type ChakraJourney } from './chakraJourney.ts';
-import { defaultNatureRotation, defaultChakraCues, defaultMantraSchedule, parseNatureRotation, parseChakraCues, parseMantraSchedule, type NatureRotation, type ChakraCues, type MantraSchedule } from './soundPlan.ts';
+import { chakraProgram, defaultChakraJourney, parseChakraJourney, type ChakraJourney } from './chakraJourney.ts';
+import { CHAKRAS, defaultNatureRotation, defaultChakraCues, defaultMantraSchedule, parseNatureRotation, parseChakraCues, parseMantraSchedule, type NatureRotation, type ChakraCues, type MantraSchedule } from './soundPlan.ts';
 import { DEFAULT_SETTINGS, restoreSettings, type Recording, type Settings } from '../core/model.ts';
 
 export const RHYTHMS = {
@@ -15,9 +15,10 @@ export type BreathBlock = Base & { kind: 'breathing'; preset: Rhythm; cycles: nu
 export type ReflectionBlock = Base & { kind: 'reflection'; prompt: string; seconds: number };
 export type StoryBlock = Omit<MantraBlock, 'kind'> & { kind: 'story' };
 export type AmbientBlock = Base & { kind: 'ambient'; seconds: number };
-export type LiveBlock = MantraBlock | StoryBlock | BreathBlock | ReflectionBlock | AmbientBlock;
+export type ChakraBlock = Base & { kind: 'chakra'; seconds: number; journey: ChakraJourney; tones: ChakraCues };
+export type LiveBlock = MantraBlock | StoryBlock | BreathBlock | ReflectionBlock | AmbientBlock | ChakraBlock;
 export type LiveSession = { chakraJourney: ChakraJourney; natureRotation: NatureRotation; chakraCues: ChakraCues; mantraSchedule: MantraSchedule; schemaVersion: 1; name: string; loop: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; guides: boolean; layout: { right: number; bottom: number }; settings: Settings; blocks: LiveBlock[] };
-export type Phase = 'settle' | 'inhale' | 'hold' | 'exhale' | 'pause' | 'finish' | 'mantra' | 'rest' | 'reflection' | 'ambient';
+export type Phase = 'settle' | 'inhale' | 'hold' | 'exhale' | 'pause' | 'finish' | 'mantra' | 'rest' | 'reflection' | 'ambient' | 'chakra';
 export type Span = { start: number; end: number; block: number; phase: Phase; cycle: number; cycleStart: number; cycleEnd: number; repeat: number };
 export type Timeline = { session: LiveSession; spans: Span[]; starts: number[]; duration: number; titles: string[] };
 export type LiveCommand = ({ type: 'play' | 'pause' | 'toggle' | 'restart' | 'next' | 'natural' } | { type: 'beatInfo'; value: boolean } | { type: 'narration'; value: boolean } | { type: 'ambience'; value: number } | { type: 'guides'; value: boolean } | { type: 'layout'; value: { right: number; bottom: number } }) & { controlRevision?: number };
@@ -25,6 +26,7 @@ export type LiveState = { chakra?: string; chakraStep?: number; nature?: string;
 export const CLOSED_STATE: LiveState = { controlRevision: 0, status: 'closed', time: 0, duration: 0, block: 0, title: '', phase: 'Breathe naturally', countdown: 0, cycle: 0, pendingNext: false, narration: false, beatInfo: false, ambientLevel: 0.7, message: 'Prepare a session to open the clean output.', loopCount: 0 };
 const uid = () => crypto.randomUUID();
 export function newBlock(kind: LiveBlock['kind'], recordingId = 'abundance', visual = kind === 'breathing' ? 'zenwave-space-4' : DEFAULT_SETTINGS.visual): LiveBlock {
+  if (kind === 'chakra') return { id: uid(), kind, visual, seconds: 1200, journey: chakraProgram(), tones: { enabled: true, atStart: true, interval: 120, volume: .2, sounds: CHAKRAS.map(c => c.id) } };
   if (kind === 'story') return { id: uid(), kind, recordingId, visual: 'three-emerald-spiral', repeats: 1, rest: 0 };
   if (kind === 'mantra') return { id: uid(), kind, recordingId, visual, repeats: 3, rest: 10 };
   if (kind === 'ambient') return { id: uid(), kind, visual, seconds: 3600 };
@@ -60,6 +62,12 @@ export function parseSession(input: unknown): LiveSession {
     if (!item || typeof item !== 'object') throw new Error('Invalid session block.');
     const b = item as Record<string, unknown>;
     const base = { id: text(b.id, 80), visual: text(b.visual, 100) };
+    if (b.kind === 'chakra') {
+      const journey = parseChakraJourney(b.journey), tones = parseChakraCues(b.tones), seconds = number(b.seconds, 5, 3600);
+      if (!journey.enabled || !journey.mode || !tones.enabled || !tones.atStart || tones.sounds.length !== 7 || tones.interval < 20 || tones.interval > 180) throw new Error('A chakra segment needs a mode and all seven tones, with 20–180 seconds per chakra.');
+      if (journey.mode === 'guided' && seconds !== 1200) throw new Error('A guided chakra segment lasts 20 minutes, including its opening and closing.');
+      return { ...base, kind: 'chakra', journey, tones, seconds };
+    }
     if ((b.kind === 'mantra' || b.kind === 'story')) return { ...base, kind: b.kind, recordingId: text(b.recordingId, 120), repeats: number(b.repeats, 1, 20), rest: number(b.rest, 0, 60) };
     if (b.kind === 'ambient') return { ...base, kind: 'ambient', seconds: number(b.seconds, 5, 3600) };
     if (b.kind === 'reflection') return { ...base, kind: 'reflection', prompt: text(b.prompt, 180), seconds: number(b.seconds, 5, 300) };
@@ -72,11 +80,13 @@ export function parseSession(input: unknown): LiveSession {
   const layout = raw.layout as Record<string, unknown> | undefined;
   if (layout !== undefined && (!layout || typeof layout !== 'object')) throw new Error('Invalid output margins.');
   const chakraJourney = parseChakraJourney(raw.chakraJourney), chakraCues = parseChakraCues(raw.chakraCues);
+  if (chakraJourney.enabled && blocks.some(b => b.kind === 'chakra')) throw new Error('Convert the full-session Chakra Journey to a queue segment before mixing chakra blocks.');
   if (chakraJourney.enabled && (!chakraCues.enabled || !chakraCues.atStart || chakraCues.sounds.length !== 7 || chakraCues.interval < 20 || chakraCues.interval > 180 || settings.rotation.enabled)) throw new Error('Chakra Journey needs all seven chakra sounds at session start, 20–180 seconds per chakra, and animation rotation off.');
   if (chakraJourney.enabled && chakraJourney.mode === 'guided' && (blocks.length !== 1 || blocks[0].kind !== 'ambient' || blocks[0].seconds !== 1200)) throw new Error('The guided ritual needs its single 20-minute ambient block. Choose the Guided ritual mode again to restore it.');
   return { chakraJourney, natureRotation: parseNatureRotation(raw.natureRotation), chakraCues, mantraSchedule: parseMantraSchedule(raw.mantraSchedule), schemaVersion: 1, name: text(raw.name, 100), loop: boolean(raw.loop), narration: boolean(raw.narration), beatInfo: raw.beatInfo === undefined ? false : boolean(raw.beatInfo), guides: boolean(raw.guides), layout: layout ? { right: number(layout.right, 0, 35), bottom: number(layout.bottom, 0, 35) } : { right: 8, bottom: 12 }, ambientLevel: number(raw.ambientLevel, 0, 1, false), settings: { ...settings, length: 'full', shape: 'portrait' }, blocks };
 }
 export function blockTitle(block: LiveBlock, recordings: Recording[]) {
+  if (block.kind === 'chakra') return block.journey.mode === 'guided' ? 'Guided Chakra Ritual' : block.journey.mode === 'focus' ? 'Chakra Focus · ' + CHAKRAS.find(c => c.id === block.journey.focus)!.title : 'Ambient Chakra Journey';
   return block.kind === 'ambient' ? 'Ambient soundscape' : (block.kind === 'mantra' || block.kind === 'story') ? recordings.find(r => r.id === block.recordingId)?.title ?? 'Missing recording' : block.kind === 'reflection' ? 'Reflection' : RHYTHMS[block.preset].title;
 }
 export function compileTimeline(session: LiveSession, recordings: Recording[], lengths: Record<string, number>): Timeline {
@@ -90,6 +100,7 @@ export function compileTimeline(session: LiveSession, recordings: Recording[], l
   session.blocks.forEach((block, i) => {
     starts.push(cursor);
     if (block.kind === 'ambient') push(i, 'ambient', block.seconds);
+    if (block.kind === 'chakra') push(i, 'chakra', block.seconds);
     if (block.kind === 'reflection') push(i, 'reflection', block.seconds);
     if ((block.kind === 'mantra' || block.kind === 'story')) {
       const length = lengths[block.recordingId];
@@ -120,7 +131,8 @@ export function momentAt(timeline: Timeline, time: number): Span {
 export function nextBoundary(timeline: Timeline, time: number): { at: number; target: number } {
   const span = momentAt(timeline, time);
   const block = timeline.session.blocks[span.block];
-  const at = block.kind === 'breathing' && span.cycle > 0 ? span.cycleEnd : span.phase === 'mantra' ? span.end : time;
+  const interval = block.kind === 'chakra' ? block.journey.mode === 'guided' ? 120 : block.journey.mode === 'focus' ? block.journey.repeat ?? 60 : block.tones.interval : 0;
+  const at = block.kind === 'chakra' ? Math.min(span.end, span.start + (Math.floor((time - span.start) / interval) + 1) * interval) : block.kind === 'breathing' && span.cycle > 0 ? span.cycleEnd : span.phase === 'mantra' ? span.end : time;
   return { at, target: timeline.starts[span.block + 1] ?? timeline.duration };
 }
 export function resumePoint(timeline: Timeline, time: number) {

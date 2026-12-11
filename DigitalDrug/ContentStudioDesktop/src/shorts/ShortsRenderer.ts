@@ -1,4 +1,6 @@
-import type { PreparedAudio } from '../core/audio.ts';
+import type { ShortPreparedAudio as PreparedAudio } from './audioMix.ts';
+import { compileQuantum, defaultQuantum } from './quantum.ts';
+import { renderQuantumCode } from './templates/quantumCode.ts';
 import type { Recording, Settings } from '../core/model.ts';
 import { StudioRenderer } from '../core/renderer.ts';
 import { BRAND_THEMES, drawSafeZoneGuides } from './brandTheme.ts';
@@ -150,7 +152,11 @@ export class ShortsRenderer {
     const level = computeAudioRms(audio, time);
     const theme = BRAND_THEMES[project.theme];
 
-    if (project.template === 'frequency-spine') {
+    if (project.template === 'quantum-code') {
+      const settings = project.quantum ?? defaultQuantum();
+      const backdrop = settings.visual === 'ambient' ? this.renderBackdrop(time, level, audio, project, recording) : null;
+      renderQuantumCode(ctx, w, h, time, project, audio?.quantum ?? compileQuantum(project), backdrop);
+    } else if (project.template === 'frequency-spine') {
       renderFrequencySpine(ctx, w, h, time, level, project);
     } else if (project.template === 'frequency-loop') {
       const bg = this.renderBackdrop(time, level, audio, project, recording, options.customImage);
@@ -175,7 +181,7 @@ export class ShortsRenderer {
       this.sacredLayer.render(ctx, w, h, time, audio, recording, project);
     }
 
-    if (project.atmosphere && project.atmosphere !== 'none') {
+    if (project.template !== 'quantum-code' && project.atmosphere && project.atmosphere !== 'none') {
       drawAtmosphereOverlay(ctx, w, h, time, audio, theme, project.atmosphere);
     }
 

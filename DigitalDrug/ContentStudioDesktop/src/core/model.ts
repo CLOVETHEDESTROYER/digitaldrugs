@@ -1,9 +1,11 @@
 import { restoreVisualDesign, type VisualDesign } from './visualDesign.ts';
 import { DEFAULT_ROTATION, restoreRotation, type VisualRotation } from './visualRotation.ts';
+import type { NarrationWord, StoryScene } from './storyTimeline.ts';
 export type Cue = { start: number; end: number; text: string };
-export type Recording = { id: string; title: string; subtitle: string; category: string; fileName: string; timing: string; cues: Cue[]; duration?: number; metadata?: { storyMode: string; author: string; narrator: string; edition: string; rights: string; script: string; sources: string[] } };
+export type Recording = { id: string; title: string; subtitle: string; category: string; fileName: string; timing: string; cues: Cue[]; words?: NarrationWord[]; scenes?: StoryScene[]; duration?: number; metadata?: { storyMode: string; author: string; narrator: string; edition: string; rights: string; script: string; sources: string[] } };
 export type Settings = {
   visualDesign?: VisualDesign;
+  storyScenes?: boolean;
   rotation: VisualRotation;
   visual: string; beat: 'off' | 'delta' | 'theta' | 'alpha'; beatLevel: number;
   nature: string; natureLevel: number; captions: boolean; branding: boolean;
@@ -12,7 +14,7 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   rotation: { ...DEFAULT_ROTATION, visuals: [...DEFAULT_ROTATION.visuals] },
   visual: 'zenwave-space-2', beat: 'theta', beatLevel: 0.07, nature: '', natureLevel: 0.15,
-  captions: true, branding: true, shape: 'portrait', quality: 1080, length: 'full',
+  captions: true, branding: true, storyScenes: true, shape: 'portrait', quality: 1080, length: 'full',
 };
 export const BEATS = { off: [0, 0], delta: [100, 103], theta: [200, 207], alpha: [400, 410] } as const;
 export const NATURE = [
@@ -59,7 +61,7 @@ export function restoreSettings(input: unknown): Settings {
     const max = key === 'beatLevel' ? 0.15 : 0.3;
     if (typeof value[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.min(max, Math.max(0, value[key]));
   }
-  for (const key of ['captions', 'branding'] as const) if (typeof value[key] === 'boolean') result[key] = value[key];
+  for (const key of ['captions', 'branding', 'storyScenes'] as const) if (typeof value[key] === 'boolean') result[key] = value[key];
   if (['portrait', 'square', 'landscape'].includes(String(value.shape))) result.shape = value.shape as Settings['shape'];
   if (value.quality === 720 || value.quality === 1080) result.quality = value.quality;
   if (['full', '10', '30'].includes(String(value.length))) result.length = value.length as Settings['length'];

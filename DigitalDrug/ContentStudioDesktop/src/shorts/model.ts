@@ -4,8 +4,10 @@ import { LOOP_MOTIFS, type BreathRhythmId, type LoopMotifId } from './contentCat
 import { ATMOSPHERE_OPTIONS, type AtmosphereId } from './overlays.ts';
 import type { CaptionStyle } from './typography.ts';
 
-export type ShortTemplateId = 'frequency-spine' | 'frequency-loop' | 'frequency-compare' | 'vortex-affirmation' | 'breath-challenge' | 'breath-timer' | 'sacred-short' | 'explainer';
-const TEMPLATE_IDS: ShortTemplateId[] = ['frequency-spine', 'frequency-loop', 'frequency-compare', 'vortex-affirmation', 'breath-challenge', 'breath-timer', 'sacred-short', 'explainer'];
+import { defaultQuantum, GATEWAY_EXPLAINER_SCRIPT, quantumDuration, restoreQuantum, type QuantumSettings } from './quantum.ts';
+
+export type ShortTemplateId = 'frequency-spine' | 'frequency-loop' | 'frequency-compare' | 'vortex-affirmation' | 'breath-challenge' | 'breath-timer' | 'sacred-short' | 'explainer' | 'quantum-code';
+const TEMPLATE_IDS: ShortTemplateId[] = ['frequency-spine', 'frequency-loop', 'frequency-compare', 'vortex-affirmation', 'breath-challenge', 'breath-timer', 'sacred-short', 'explainer', 'quantum-code'];
 export const MAX_SCRIPT_LENGTH = 8000;
 
 export const FREQUENCY_528_SCRIPT = `> fork | charcoal | 528 Hz — miracle tone | 6s | transition=fade
@@ -83,6 +85,8 @@ export type BreathVisualId = 'sun-vessel' | 'lungs' | 'orb';
 
 export type ShortProject = {
   visualDesign?: VisualDesign;
+  quantum?: QuantumSettings;
+  historicalSource?: 'gateway-55515';
   id: string;
   title: string;
   subtitle: string;
@@ -1022,6 +1026,24 @@ export const SHORT_PRESETS: ShortProject[] = [
   },
 ];
 
+export function quantumShortPreset(kind: 'practice' | 'historical'): ShortProject {
+  const base = cloneShortPreset(SHORT_PRESETS[0].id);
+  const audio = { beat: 'off' as const, nature: 'forest', natureLevel: .08, customToneHz: 0, secondaryToneHz: 0, chakraToneLevel: 0, useChakraStems: false, sceneChimes: false, narrationId: '' };
+  if (kind === 'historical') return {
+    ...base, ...audio, id: 'gateway-55515-explainer', title: 'Where did 55515 come from?',
+    subtitle: 'A short history of the Gateway workbook sequence', template: 'explainer',
+    historicalSource: 'gateway-55515', fps: 30, duration: 35, script: GATEWAY_EXPLAINER_SCRIPT,
+    hookText: 'Where did *55515* come from?', ctaText: '', ctaSubtext: '', endQuestion: '', endPrompt: '',
+  };
+  return {
+    ...base, ...audio, id: 'quantum-code-practice', title: 'Calm Code',
+    subtitle: 'Repeat a number sequence at your own pace', template: 'quantum-code',
+    quantum: defaultQuantum(), fps: 30, duration: 45, theme: 'sanctuary', safeZone: 'tiktok',
+    backdropVisual: 'immersive-aurora', atmosphere: 'none',
+    hookText: '', ctaText: '', ctaSubtext: '', endQuestion: '', endPrompt: '',
+  };
+}
+
 export function cloneShortPreset(id: string): ShortProject {
   const found = SHORT_PRESETS.find(p => p.id === id) ?? SHORT_PRESETS[0];
   return { ...found };
@@ -1048,6 +1070,11 @@ export function restoreShortProject(input: unknown): ShortProject {
   if (typeof v.duration === 'number' && Number.isFinite(v.duration)) {
     base.duration = Math.min(180, Math.max(10, Math.round(v.duration)));
   }
+  if (base.template === 'quantum-code') {
+    base.quantum = restoreQuantum(v.quantum);
+    base.duration = quantumDuration(base.duration);
+  }
+  if (base.template === 'explainer' && v.historicalSource === 'gateway-55515') base.historicalSource = 'gateway-55515';
   for (const key of ['hookText', 'ctaText', 'ctaSubtext', 'endQuestion', 'endPrompt', 'handle', 'nature', 'recordingId', 'visualId', 'narrationId'] as const) {
     if (typeof v[key] === 'string' && v[key].length < 200) base[key] = v[key];
   }

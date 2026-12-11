@@ -24,6 +24,8 @@ jobs:
           sparse-checkout: |
             DigitalDrug/ContentStudioDesktop
             DigitalDrug/ContentStudio
+            DigitalDrug/Audio/GuidedVoice/QuantumCodes
+            DigitalDrug/Models
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

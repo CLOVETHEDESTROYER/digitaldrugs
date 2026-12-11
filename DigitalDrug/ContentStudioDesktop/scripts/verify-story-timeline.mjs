@@ -1,0 +1,105 @@
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { mkdir, mkdtemp, writeFile, readFile, readdir } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { starterSession, newBlock } from '../src/live/model.ts';
+const require = createRequire(import.meta.url), { _electron } = require('playwright');
+const root = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
+const temp = await mkdtemp(path.join(os.tmpdir(), 'zenwave-story-timeline-'));
+const output = process.env.ZENWAVE_QA_DIR ?? path.join(root, 'output/playwright/story-timeline');
+await mkdir(output, { recursive: true });
+const audio = path.join(temp, 'narration.wav');
+const ffmpeg = require('ffmpeg-static');
+assert.equal(spawnSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=180:duration=8', audio]).status, 0);
+const fixture = path.join(temp, 'story.json'), timing = path.join(temp, 'words.json');
+await writeFile(fixture, JSON.stringify({ schemaVersion: 1, title: 'River of stars', storyMode: 'original', audio: 'narration.wav', rights: 'Original QA tone', cues: [] }));
+const words = ['The', 'river', 'rose.', 'The', 'temple', 'shone.'].map((word, i) => ({ word, start: i < 3 ? .2 + i * .4 : 4.2 + (i - 3) * .4, end: i < 3 ? .5 + i * .4 : 4.5 + (i - 3) * .4 }));
+await writeFile(timing, JSON.stringify({ segments: [{ words }] }));
+const errors = [];
+let app, page;
+async function launch() {
+  app = await _electron.launch({ executablePath: require('electron'), args: [root, '--user-data-dir=' + path.join(temp, 'profile')], cwd: root });
+  page = await app.firstWindow(); page.on('pageerror', error => errors.push(error.message));
+  await page.getByRole('button', { name: 'Stories & books', exact: true }).waitFor();
+}
+async function pick(file) { await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, file); }
+async function ready() { await page.waitForFunction(() => !document.querySelector('.export-button').disabled); }
+try {
+  await launch(); await pick(fixture);
+  await page.getByRole('button', { name: 'Stories & books', exact: true }).click();
+  await page.getByRole('button', { name: 'Import story package', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' }); await ready();
+  await page.getByRole('button', { name: 'Narration timing & scenes', exact: true }).click();
+  await pick(timing); await page.getByRole('button', { name: 'Import Whisper word timings', exact: true }).click();
+  await page.getByText('6 timed words · 2 captions · 1 scenes', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Add scene', exact: true }).click();
+  const second = page.getByRole('region', { name: 'Scene 2', exact: true });
+  // Sections with aria-label expose region landmarks in Chromium.
+  await second.getByLabel('Spoken cue', { exact: true }).fill('The temple');
+  await second.getByLabel('Landscape', { exact: true }).selectOption('temple');
+  await page.getByRole('button', { name: 'Align scene cues', exact: true }).click();
+  assert.equal(await page.getByRole('spinbutton', { name: 'Scene 2 start', exact: true }).inputValue(), '4.2');
+  await page.getByRole('slider', { name: 'Scene preview position', exact: true }).fill('2');
+  await page.screenshot({ path: path.join(output, 'editor.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.locator('.story-overlay').evaluate(el => { el.scrollTop = 0; });
+  await page.screenshot({ path: path.join(output, 'editor-narrow.png') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'Save timing & scenes', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' }); await ready();
+  let saved = await page.evaluate(async () => (await (await fetch('./library/catalog.json')).json())[0]);
+  assert.equal(saved.words.length, 6); assert.equal(saved.scenes.length, 2); assert.equal(saved.scenes[1].start, 4.2);
+  const stableId = saved.id;
+  await app.close(); await launch();
+  await page.getByRole('button', { name: 'River of stars', exact: true }).click(); await ready();
+  saved = await page.evaluate(async () => (await (await fetch('./library/catalog.json')).json())[0]);
+  assert.equal(saved.id, stableId); assert.equal(saved.scenes[1].theme, 'temple');
+  await pick(temp);
+  const portable = await page.evaluate(id => window.studio.exportStory(id), stableId);
+  const packaged = JSON.parse(await readFile(path.join(portable, 'story.json'), 'utf8'));
+  assert.deepEqual(packaged.words, words); assert.equal(packaged.scenes[1].theme, 'temple');
+  await page.getByRole('checkbox', { name: 'ZenWave logo & wordmark', exact: true }).uncheck(); await ready();
+  await page.getByRole('combobox', { name: 'Export quality', exact: true }).selectOption('720'); await ready();
+  await page.getByRole('slider', { name: 'Playback position', exact: true }).fill('2'); await ready();
+  await page.screenshot({ path: path.join(output, 'recording-river.png') });
+  await pick(temp); await page.getByRole('button', { name: 'Export MP4', exact: true }).click();
+  await page.getByRole('button', { name: 'Show video', exact: true }).waitFor({ timeout: 120000 });
+  const exported = (await readdir(temp)).find(name => name.startsWith('River of stars ')); assert.ok(exported);
+  const folder = path.join(temp, exported), receipt = JSON.parse(await readFile(path.join(folder, 'project.json'), 'utf8'));
+  assert.equal(receipt.recording.scenes.length, 2); assert.equal(receipt.recording.words.length, 6);
+  assert.match(await readFile(path.join(folder, 'captions.srt'), 'utf8'), /00:00:04,200/);
+  const mp4 = (await readdir(folder)).find(name => name.endsWith('.mp4')); assert.ok(mp4);
+  const decoded = spawnSync(ffmpeg, ['-v', 'error', '-i', path.join(folder, mp4), '-f', 'null', '-'], { encoding: 'utf8' }); assert.equal(decoded.status, 0, decoded.stderr);
+  for (const [name, at] of [['river', '2'], ['temple', '7']]) assert.equal(spawnSync(ffmpeg, ['-v', 'error', '-y', '-ss', at, '-i', path.join(folder, mp4), '-frames:v', '1', path.join(output, name + '.png')]).status, 0);
+  const session = { ...starterSession(), narration: true, loop: true, blocks: [newBlock('story', stableId)], settings: { ...starterSession().settings, branding: false, captions: true, storyScenes: true } };
+  const sessionFile = path.join(temp, 'session.json'); await writeFile(sessionFile, JSON.stringify(session));
+  await page.getByRole('button', { name: 'Live sessions', exact: true }).click(); await pick(sessionFile);
+  await page.getByRole('button', { name: 'Open session', exact: true }).click();
+  await page.getByRole('button', { name: 'Prepare session', exact: true }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent === 'Play session' && !b.disabled));
+  const clean = (await app.windows()).find(p => p.url().includes('view=live-output')); assert.ok(clean);
+  clean.on('pageerror', error => errors.push(error.message));
+  const color = () => clean.locator('canvas').evaluate(c => [...c.getContext('2d').getImageData(c.width * .15, c.height * .3, 1, 1).data].slice(0, 3));
+  await page.getByRole('button', { name: 'Play session', exact: true }).click();
+  await page.waitForTimeout(1800); await clean.screenshot({ path: path.join(output, 'live-river.png') });
+  const river = await color(); assert.ok(river[1] > river[0], 'River palette is teal');
+  await page.waitForTimeout(4800); await clean.screenshot({ path: path.join(output, 'live-temple.png') });
+  const temple = await color(); assert.ok(temple[0] > temple[1], 'Temple palette is warm');
+  await page.getByRole('button', { name: 'Pause session', exact: true }).click();
+  const pixels = await clean.locator('canvas').evaluate(c => c.toDataURL());
+  await page.waitForTimeout(300); assert.equal(await clean.locator('canvas').evaluate(c => c.toDataURL()), pixels);
+  await page.getByRole('button', { name: 'Play session', exact: true }).click();
+  await page.waitForTimeout(3500); await clean.screenshot({ path: path.join(output, 'live-repeated-river.png') });
+  const repeated = await color(); assert.ok(repeated[1] > repeated[0], 'Loop restarts the river scene on the chapter clock');
+  await page.getByRole('button', { name: 'Pause session', exact: true }).click();
+  assert.deepEqual(errors, []);
+  await writeFile(path.join(output, 'result.json'), JSON.stringify({ checks: ['word import', 'cue alignment', 'narrow editor', 'restart persistence', 'MP4 decode', 'SRT times', 'LIVE transitions', 'pause freezes layers', 'loop replay'], errors, export: path.join(folder, mp4) }, null, 2));
+  console.log('Story timing, layered preview/export and LIVE checks passed. ' + output);
+} catch (error) {
+  if (page && !page.isClosed()) { await page.screenshot({ path: path.join(output, 'failure.png'), fullPage: true }); console.error((await page.locator('body').innerText()).slice(-2200)); }
+  throw error;
+} finally { await app?.close(); }

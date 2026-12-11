@@ -43,11 +43,20 @@ if (primaryInstance) app.whenReady().then(async () => {
     const folder = await mkdtemp(path.join(selected.filePaths[0], 'ZenWave-story-'));
     try {
       await copyFile(await library.media(recording.fileName), path.join(folder, 'narration.wav'));
-      await writeFile(path.join(folder, 'story.json'), JSON.stringify({ schemaVersion: 1, title: recording.title, audio: 'narration.wav', cues: recording.cues, ...recording.metadata }, null, 2));
+      await writeFile(path.join(folder, 'story.json'), JSON.stringify({ schemaVersion: 1, title: recording.title, audio: 'narration.wav', cues: recording.cues, words: recording.words, scenes: recording.scenes, ...recording.metadata }, null, 2));
       return folder;
     } catch (error) { await rm(folder, { recursive: true, force: true }); throw error; }
   }); });
   const storyEngine = new StoryEngine(library);
+  ipcMain.handle('story:timeline', async (event, input) => { trusted(event); return trackStoryWork(async () => {
+    if (input?.action === 'save') return library.updateTimeline(input.id, input);
+    if (input?.action === 'transcribe') return library.transcribe(input.id);
+    if (input?.action === 'importWords') {
+      const selected = await dialog.showOpenDialog(mainWindow, { title: 'Import Whisper word timings', properties: ['openFile'], filters: [{ name: 'Word timings JSON', extensions: ['json'] }] });
+      return selected.canceled ? null : library.timingWords(input.id, selected.filePaths[0]);
+    }
+    throw new Error('Unknown story timeline action.');
+  }); });
   ipcMain.handle('story:engine', async (event, input) => { trusted(event); if (updates.installing) throw new Error('Studio is installing an update.'); storyRequests++; try { return await storyEngine.action(input); } finally { storyRequests--; } });
   ipcMain.handle('shorts:generate', async (event, input) => { trusted(event); if (updates.installing) throw new Error('Studio is installing an update.'); return generateShortsScript(input); });
   ipcMain.handle('shorts:voice', async (event, input) => { trusted(event); if (updates.installing) throw new Error('Studio is installing an update.'); return trackStoryWork(() => generateShortsVoice(input, library)); });

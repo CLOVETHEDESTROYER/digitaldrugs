@@ -9,6 +9,7 @@ import type { PreparedAudio } from './audio';
 import { visualRotationAt } from './visualRotation';
 import type { VisualPreset } from '../env';
 import { StoryVisualRenderer } from './storyVisuals';
+import { drawStoryLayers } from './layeredStory';
 export type AudioLevels = { timeByteArray: Uint8Array; timeByteArrayL: Uint8Array; timeByteArrayR: Uint8Array };
 
 class VisualLayer {
@@ -59,7 +60,7 @@ export class StudioRenderer {
     this.output.width = width; this.output.height = height;
     this.ctx = this.output.getContext('2d', { alpha: false })!;
   }
-  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number }) {
+  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number; story?: { recording: Recording; time: number } }) {
     const offset = audio ? Math.floor(time * audio.rate) : 0;
     let leftPower = 0, rightPower = 0;
     for (let i = 0; i < 1024; i++) {
@@ -97,6 +98,7 @@ export class StudioRenderer {
       ctx.drawImage(this.layers.get(transition.to)!.canvas, 0, 0);
       ctx.globalAlpha = 1;
     }
+    drawStoryLayers(ctx, presentation?.story?.recording ?? this.recording, presentation?.story?.time ?? time, this.settings.storyScenes !== false);
     if (presentation?.drawText === false) return this.output;
     const scale = Math.min(w / 1080, h / 1080);
     const shade = ctx.createLinearGradient(0, h * 0.60, 0, h);

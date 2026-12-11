@@ -5,6 +5,7 @@ import { CHAKRAS } from '../live/soundPlan.ts';
 import { addHarmonicDrone, addSceneChimes, synthesizeExplainerBed } from './explainer/mix.ts';
 import { explainerTotal, parseExplainerScript } from './explainer/script.ts';
 import { synthesizeShortMix } from './mixCore.ts';
+import { compileQuantum, defaultQuantum, quantumDuration, quantumPreset, type QuantumTimeline } from './quantum.ts';
 import type { ShortProject } from './model.ts';
 
 const toPcm = (buf: AudioBuffer | null): PCM | null =>
@@ -56,7 +57,38 @@ async function prepareExplainerAudio(project: ShortProject, recordings: Recordin
   return withPlayback(synthesizeExplainerBed(project, 44100, toPcm(natureBuf), starts, duration));
 }
 
-export async function prepareShortAudio(project: ShortProject, recordings: Recording[]): Promise<PreparedAudio> {
+export type ShortPreparedAudio = PreparedAudio & { quantum?: QuantumTimeline };
+
+async function prepareQuantumAudio(project: ShortProject, recordings: Recording[]): Promise<ShortPreparedAudio> {
+  const settings = project.quantum ?? defaultQuantum();
+  const recording = settings.voice === 'recording' ? recordings.find(r => r.id === project.narrationId) : undefined;
+  if (settings.voice === 'recording' && !recording) throw new Error('Choose a narration recording or switch voice off.');
+  const preset = quantumPreset(settings.presetId);
+  const bundled = settings.voice === 'bundled' && preset && preset.id !== 'gateway-55515';
+  const nature = NATURE.find(n => n.id === project.nature);
+  const [voice, natureBuffer] = await Promise.all([
+    recording ? decode('Audio', recording.fileName) : bundled ? decode('Quantum', 'quantum-' + preset.id + '-code-one.mp3') : null,
+    nature?.file && project.natureLevel > 0 ? decode('Nature', nature.file) : null,
+  ]);
+  const duration = quantumDuration(project.duration);
+  const timeline = compileQuantum(project, voice ? { duration: voice.duration, words: recording?.words } : undefined);
+  const rate = 44100;
+  const mixed = synthesizeShortMix({ ...project, duration }, rate, null, toPcm(natureBuffer));
+  if (voice) {
+    const start = Math.round(timeline.voiceStart * rate);
+    for (const [channel, output] of mixed.full.entries()) {
+      const samples = voice.getChannelData(Math.min(channel, voice.numberOfChannels - 1));
+      for (let i = 0; i < samples.length; i++) {
+        const fade = Math.min(1, i / (rate * .04), (samples.length - i - 1) / (rate * .08));
+        output[start + i] = output[start + i] * (1 - .55 * fade) + samples[i] * .68 * fade;
+      }
+    }
+  }
+  return { ...withPlayback(mixed), quantum: timeline };
+}
+
+export async function prepareShortAudio(project: ShortProject, recordings: Recording[]): Promise<ShortPreparedAudio> {
+  if (project.template === 'quantum-code') return prepareQuantumAudio(project, recordings);
   if (project.template === 'explainer') return prepareExplainerAudio(project, recordings);
   if (project.template === 'sacred-short') {
     const rec = recordings.find(r => r.id === project.recordingId) ?? recordings[0];

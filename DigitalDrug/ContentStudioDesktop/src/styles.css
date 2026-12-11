@@ -24,6 +24,19 @@
 .story-dialog input, .story-dialog select, .story-dialog textarea { display: block; width: 100%; margin-top: 6px; }
 .story-dialog button { margin: 6px; padding: 10px; }
 .story-dialog p { line-height: 1.5; overflow-wrap: anywhere; }
+.timeline-dialog { max-width: 960px; }
+.timeline-dialog button, .story-timeline-button { background: #26352d; color: #eef5eb; border: 1px solid #718b74; border-radius: 6px; padding: 10px 12px; }
+.timeline-dialog button:hover:enabled, .story-timeline-button:hover:enabled { background: #354c3e; }
+.story-timeline-button { margin-top: 10px; }
+.timeline-dialog input:not([type=range]), .timeline-dialog select { background: #1c2529; color: #eef5eb; border: 1px solid #596e70; border-radius: 6px; padding: 9px; min-width: 0; }
+.timeline-dialog fieldset { min-width: 0; border: 1px solid #526668; border-radius: 9px; }
+.timeline-dialog p { margin: 10px 0; }
+.scene-card { margin: 12px 0; padding: 16px; background: #10181e; border: 1px solid #405359; border-radius: 12px; }
+.scene-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.scene-preview { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.scene-preview canvas { width: 180px; height: 320px; border-radius: 12px; }
+.scene-preview > div { flex: 1; min-width: 180px; }
+.timed-transcript { max-height: 180px; overflow: auto; line-height: 1.7; }
 
 .live-shell .header-action { gap: 8px; }
 .quick-relax-button { padding: 12px 18px; background: var(--accent); color: #132011; border: 1px solid var(--accent); border-radius: 7px; font-weight: 600; white-space: nowrap; }
@@ -116,7 +129,7 @@
 .shorts-draft-btns, .shorts-batch-tools { display: flex; gap: 6px; margin-top: 6px; }
 .shorts-draft-btns button, .shorts-batch-tools button, .shorts-queue-box button:not(.export-button) { padding: 6px 9px; font-size: 11px; border: 1px solid #424c48; border-radius: 6px; background: #1c2220; color: #e2e9e0; }
 .shorts-batch-tools button { flex: 1; }
-.shorts-drafts-list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; margin-bottom: 6px; }
+.shorts-drafts-list { flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; margin-bottom: 6px; }
 .shorts-draft-row { display: flex; align-items: center; gap: 4px; border: 1px solid #2b3330; border-radius: 6px; background: #161a19; }
 .shorts-draft-row.selected { border-color: var(--accent); background: #222e26; }
 .shorts-draft-row > button:first-child { flex: 1; text-align: left; border: 0; background: transparent; padding: 7px 9px; min-width: 0; }
@@ -142,3 +155,10 @@
 .visual-design legend { padding: 0 6px; font-size: .86rem; color: #c9dedd; }
 .visual-design select, .visual-design input[type=range] { width: 100%; }
 .visual-design button { margin-top: 8px; }
+
+.quantum-section { margin: 18px 0 8px; }
+.quantum-section h2 { margin: 0 0 10px; }
+.quantum-section .sacred-playlist-button { margin-bottom: 8px; }
+.quantum-controls { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 12px 0 0; min-width: 0; }
+.quantum-controls .quantum-sequence { font: 600 16px ui-monospace, monospace; letter-spacing: .035em; overflow-wrap: anywhere; margin: 10px 0; }
+.quantum-controls p { margin: 8px 0; }

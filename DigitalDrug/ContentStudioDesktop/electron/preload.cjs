@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('studio', {
   update: action => ipcRenderer.invoke('studio:update', action),
   viewReleases: () => ipcRenderer.invoke('studio:releases'),
   storyEngine: input => ipcRenderer.invoke('story:engine', input),
+  storyTimeline: input => ipcRenderer.invoke('story:timeline', input),
   generateShortScript: input => ipcRenderer.invoke('shorts:generate', input),
   generateShortVoice: input => ipcRenderer.invoke('shorts:voice', input),
   generateShortImage: input => ipcRenderer.invoke('shorts:image', input),

@@ -4,6 +4,7 @@ const { createHash } = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const run = promisify(execFile);
+const { validateTiming, readWords } = require('./story-timing.cjs');
 
 const MODES = ['strict', 'factual_speculation', 'historical_fiction', 'pure_fiction', 'public_domain', 'original'];
 function validateManifest(input) {
@@ -22,7 +23,7 @@ function validateManifest(input) {
   }
   metadata.sources = input.sources ?? [];
   if (!Array.isArray(metadata.sources) || metadata.sources.length > 100 || metadata.sources.some(s => typeof s !== 'string' || s.length > 2000)) throw new Error('Invalid sources.');
-  return { title: input.title.trim(), cues: input.cues ?? [], metadata };
+  return { title: input.title.trim(), cues: input.cues ?? [], metadata, ...validateTiming(input) };
 }
 
 class StoryLibrary {
@@ -31,7 +32,17 @@ class StoryLibrary {
     await fs.mkdir(this.root, { recursive: true });
     const entries = await fs.readdir(this.root);
     const records = await Promise.all(entries.filter(name => /^[a-f0-9]{32}$/.test(name)).map(async name => {
-      try { return JSON.parse(await fs.readFile(path.join(this.root, name, 'recording.json'), 'utf8')); }
+      try {
+        const recording = JSON.parse(await fs.readFile(path.join(this.root, name, 'recording.json'), 'utf8'));
+        // Edits live beside the immutable import so repeated imports stay idempotent.
+        try {
+          const edit = JSON.parse(await fs.readFile(path.join(this.root, name, 'timeline.json'), 'utf8'));
+          const checked = validateManifest({ schemaVersion: 1, ...recording.metadata, title: recording.title, ...edit });
+          this.checkDuration(checked, recording.duration);
+          Object.assign(recording, { cues: checked.cues, ...validateTiming(edit, recording.duration), timing: checked.cues.length ? 'timed' : 'none' });
+        } catch (error) { if (error.code !== 'ENOENT') throw error; }
+        return recording;
+      }
       catch { return null; }
     }));
     return records.filter(Boolean);
@@ -64,9 +75,9 @@ class StoryLibrary {
       }
       const duration = length / 88200;
       if (!duration || duration > 600) throw new Error('Import a chapter of up to ten minutes. Split longer books into chapters.');
-      if (record.cues.some(c => c.end > duration + .05)) throw new Error('A caption extends beyond the audio.');
+      this.checkDuration(record, duration);
       const hash = createHash('sha256').update(bytes).update(JSON.stringify(record)).digest('hex').slice(0, 32);
-      const recording = { id: 'story-' + hash, title: record.title, subtitle: record.metadata.author || record.metadata.storyMode, category: 'Stories & books', fileName: hash + '.wav', timing: record.cues.length ? 'timed' : 'none', cues: record.cues, duration, metadata: record.metadata };
+      const recording = { id: 'story-' + hash, title: record.title, subtitle: record.metadata.author || record.metadata.storyMode, category: 'Stories & books', fileName: hash + '.wav', timing: record.cues.length ? 'timed' : 'none', cues: record.cues, duration, metadata: record.metadata, ...validateTiming(record, duration) };
       await fs.writeFile(path.join(temp, 'recording.json'), JSON.stringify(recording));
       try { await fs.rename(temp, path.join(this.root, hash)); }
       catch (error) {
@@ -79,8 +90,46 @@ class StoryLibrary {
           if (await fs.readFile(path.join(existing, 'recording.json'), 'utf8') !== JSON.stringify(recording) || !(await fs.readFile(path.join(existing, 'audio.wav'))).equals(bytes)) throw error;
         } catch { throw error; }
       }
-      return recording;
+      return (await this.list()).find(r => r.id === recording.id) ?? recording;
     } finally { await fs.rm(temp, { recursive: true, force: true }); }
+  }
+  checkDuration(record, duration) {
+    if (record.cues.some(c => c.end > duration + .05)) throw new Error('A caption extends beyond the audio.');
+    validateTiming(record, duration);
+  }
+  async story(id) {
+    if (typeof id !== 'string' || !/^story-[a-f0-9]{32}$/.test(id)) throw new Error('Choose an imported story.');
+    const recording = (await this.list()).find(r => r.id === id);
+    if (!recording) throw new Error('The imported story is missing.');
+    return recording;
+  }
+  async updateTimeline(id, input) {
+    const recording = await this.story(id);
+    const checked = validateManifest({ schemaVersion: 1, ...recording.metadata, title: recording.title, cues: input.cues, words: input.words, scenes: input.scenes });
+    this.checkDuration(checked, recording.duration);
+    const edit = { cues: checked.cues, ...validateTiming(checked, recording.duration) };
+    const folder = path.dirname(await this.media(recording.fileName));
+    const temp = path.join(folder, '.timeline-' + require('node:crypto').randomUUID() + '.json');
+    try { await fs.writeFile(temp, JSON.stringify(edit)); await fs.rename(temp, path.join(folder, 'timeline.json')); }
+    finally { await fs.rm(temp, { force: true }); }
+    return { ...recording, ...edit, timing: edit.cues.length ? 'timed' : 'none' };
+  }
+  async timingWords(id, file) {
+    const recording = await this.story(id);
+    if ((await fs.stat(file)).size > 2000000) throw new Error('Word timings exceed 2 MB.');
+    return readWords(JSON.parse(await fs.readFile(file, 'utf8')), recording.duration);
+  }
+  async transcribe(id) {
+    const recording = await this.story(id);
+    const script = await fs.readFile(path.join(__dirname, 'transcribe.py'), 'utf8');
+    const python = process.platform === 'win32' ? 'python' : 'python3';
+    let result;
+    try { result = await run(python, ['-c', script, await this.media(recording.fileName), this.ffmpeg], { timeout: 900000, maxBuffer: 4000000, windowsHide: true }); }
+    catch (error) {
+      if (error.code === 'ENOENT') throw new Error('Local timing needs Python 3 on PATH and faster-whisper. Alternatively, import Whisper word-timing JSON.');
+      throw new Error('Local transcription did not finish: ' + String(error.stderr || error.message).slice(-1500));
+    }
+    return readWords(JSON.parse(result.stdout), recording.duration);
   }
   async media(name) {
     if (!/^[a-f0-9]{32}\.wav$/.test(name)) throw new Error('Unknown media.');

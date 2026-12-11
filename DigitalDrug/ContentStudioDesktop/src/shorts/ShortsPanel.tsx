@@ -2,15 +2,16 @@ import { VisualDesignControls } from '../components/VisualDesignControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { VisualOptions } from '../components/VisualOptions';
-import { audioContext, type PreparedAudio } from '../core/audio';
+import { audioContext } from '../core/audio';
 import { loadLibrary } from '../core/library';
 import { dimensions, formatTime, NATURE, subtitles, type Recording } from '../core/model';
 import { wavBytes } from '../core/pcm';
-import { prepareShortAudio } from './audioMix';
+import { prepareShortAudio, type ShortPreparedAudio as PreparedAudio } from './audioMix';
 import { BRAND_THEMES, type BrandThemeId, type SafeZonePlatform } from './brandTheme';
 import {
   breathPhaseAt,
   cloneShortPreset,
+  quantumShortPreset,
   restoreShortProject,
   SHORT_CHAKRAS,
   SHORT_PRESETS,
@@ -33,6 +34,8 @@ import {
 } from './drafts';
 import { ATMOSPHERE_OPTIONS, type AtmosphereId } from './overlays';
 import { buildSocialPostCopy } from './postCopy';
+import { QuantumCodeControls } from './QuantumCodeControls';
+import { compileQuantum, defaultQuantum, GATEWAY_CREDIT, quantumSequence, validQuantumDigits, type QuantumTimeline } from './quantum';
 import { breathTimerDuration, resolveBreathPhases } from './templates/breathTimer';
 import { shuffleAll, shuffleSound, shuffleText, shuffleVisual } from './remix';
 
@@ -44,8 +47,11 @@ function initialShortProject(): ShortProject {
   }
 }
 
-function buildShortSrt(project: ShortProject, recording: Recording | null, duration: number): string {
+function buildShortSrt(project: ShortProject, recording: Recording | null, duration: number, quantum?: QuantumTimeline): string {
   if (!project.captions) return '';
+  if (project.template === 'quantum-code') {
+    return subtitles((quantum ?? compileQuantum(project)).phases, duration);
+  }
   if (project.template === 'explainer') {
     return subtitles(
       parseExplainerScript(project.script)
@@ -101,7 +107,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   const [project, setProject] = useState<ShortProject>(initialShortProject);
   const [recordings, setRecordings] = useState<Recording[]>([]);
   const [audio, setAudio] = useState<PreparedAudio | null>(null);
-  const [loadingAudio, setLoadingAudio] = useState(true);
+  const [preparedAudioKey, setPreparedAudioKey] = useState('');
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [status, setStatus] = useState('Ready to create');
@@ -133,12 +139,15 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     () => recordings.find(r => r.id === project.recordingId) ?? recordings[0] ?? null,
     [recordings, project.recordingId],
   );
-  audioRef.current = audio;
   projectRef.current = project;
   recordingRef.current = recording;
   const scenes = useMemo(() => parseExplainerScript(project.script), [project.script]);
   const narration = recordings.find(r => r.id === project.narrationId) ?? null;
   const isExplainer = project.template === 'explainer';
+  const isQuantum = project.template === 'quantum-code';
+  const historical = isExplainer && project.historicalSource === 'gateway-55515';
+  const validSequence = !isQuantum || validQuantumDigits(quantumSequence(project.quantum ?? defaultQuantum()));
+  const [importingQuantumVoice, setImportingQuantumVoice] = useState(false);
 
   const update = <K extends keyof ShortProject>(key: K, value: ShortProject[K]) => {
     setProject(prev => ({ ...prev, [key]: value }));
@@ -274,8 +283,12 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     project.breathPace,
     project.breathCycles,
     project.template === 'sacred-short' ? recording?.id ?? '' : '',
+    isQuantum ? [project.quantum?.presetId, project.quantum?.customDigits, project.quantum?.intention, project.quantum?.voice, project.narrationId].join('/') : '',
     isExplainer ? [project.narrationId, project.sceneChimes, scenes.map(s => s.start.toFixed(2)).join(','), explainerTotal(scenes).toFixed(2)].join('/') : '',
+    recordings.length,
   ].join('|');
+  const loadingAudio = preparedAudioKey !== audioKey;
+  audioRef.current = loadingAudio ? null : audio;
 
   useEffect(() => {
     if (project.template === 'sacred-short' && !recording) return;
@@ -285,19 +298,18 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
       offsetRef.current = 0;
       setTime(0);
       setAudio(null);
-      setLoadingAudio(true);
       setError('');
       prepareShortAudio(projectRef.current, recordings)
         .then(prepared => {
           if (cancelled) return;
           audioRef.current = prepared;
           setAudio(prepared);
-          setLoadingAudio(false);
+          setPreparedAudioKey(audioKey);
         })
         .catch(err => {
           if (!cancelled) {
             setError(err instanceof Error ? err.message : String(err));
-            setLoadingAudio(false);
+            setPreparedAudioKey(audioKey);
           }
         });
     }, isExplainer ? 450 : 0);
@@ -305,7 +317,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [audioKey, recordings.length]);
+  }, [audioKey]);
 
   useEffect(() => {
     return () => {
@@ -400,6 +412,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
   async function renderSingleProject(targetProject: ShortProject, targetAudio: PreparedAudio, useBatchFolder: boolean, batchLabel?: string) {
     if (!window.studio) return false;
+    if (targetProject.template === 'quantum-code' && !validQuantumDigits(quantumSequence(targetProject.quantum ?? defaultQuantum()))) throw new Error('Enter a valid Quantum Codes sequence before exporting.');
     let engine: ShortsRenderer | undefined;
     let id: string | undefined;
     try {
@@ -431,7 +444,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
         encoder,
         useBatchFolder,
         audio: wavBytes(targetAudio.full, targetAudio.rate),
-        srt: buildShortSrt(targetProject, targetRec, targetAudio.duration),
+        srt: buildShortSrt(targetProject, targetRec, targetAudio.duration, targetAudio.quantum),
         postText: buildSocialPostCopy(targetProject),
       });
       if (result.cancelled) return false;
@@ -470,7 +483,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   }
 
   async function exportShort() {
-    if (!window.studio || !audio || exporting) return;
+    if (!window.studio || !audio || loadingAudio || !validSequence || exporting) return;
     stopPlayback();
     cancelledRef.current = false;
     setError('');
@@ -548,6 +561,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
       title: draft.title,
       subtitle: draft.subtitle,
       template: draft.template,
+      historicalSource: undefined,
       theme: draft.theme,
       duration: draft.duration,
       beat: draft.beat,
@@ -573,6 +587,30 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     }));
     setGeneratorOpen(false);
     setStatus('Script applied to Shorts Studio');
+  }
+
+  function openQuantumPreset(kind: 'practice' | 'historical') {
+    const preset = quantumShortPreset(kind);
+    setProject({ ...preset, id: preset.id + '-' + crypto.randomUUID() });
+    setExported(false);
+    setStatus('Ready to create');
+  }
+
+  async function importQuantumNarration() {
+    if (!window.studio) return;
+    setImportingQuantumVoice(true);
+    try {
+      const item = await window.studio.importStory({
+        schemaVersion: 1, title: project.title + ' narration', storyMode: 'original', rights: 'Creator supplied narration', cues: [],
+      });
+      if (!item) return;
+      setRecordings(previous => [item, ...previous.filter(recording => recording.id !== item.id)]);
+      setProject(previous => previous.id === project.id && previous.template === 'quantum-code' ? { ...previous, narrationId: item.id } : previous);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : String(problem));
+    } finally {
+      setImportingQuantumVoice(false);
+    }
   }
 
   async function quickGeminiVoice() {
@@ -629,7 +667,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
         </button>
         <button
           className="export-button"
-          disabled={exporting || loadingAudio || !audio || !window.studio || !!error}
+          disabled={exporting || loadingAudio || !audio || !window.studio || !!error || !validSequence}
           onClick={exportShort}
         >
           {exporting ? 'Exporting…' : `Export ${project.fps} fps MP4`}
@@ -642,8 +680,8 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
           <div className="shorts-draft-header">
             <h2>Saved drafts ({drafts.length})</h2>
             <div className="shorts-draft-btns">
-              <button type="button" disabled={exporting} onClick={() => saveCurrentDraft(false)}>Save</button>
-              <button type="button" disabled={exporting} onClick={() => saveCurrentDraft(true)}>Copy</button>
+              <button type="button" disabled={exporting || !validSequence} onClick={() => saveCurrentDraft(false)}>Save</button>
+              <button type="button" disabled={exporting || !validSequence} onClick={() => saveCurrentDraft(true)}>Copy</button>
             </div>
           </div>
           {drafts.length > 0 && (
@@ -668,6 +706,16 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
             </div>
           )}
 
+          <section className="quantum-section" aria-label="Quantum Codes">
+            <h2>Quantum Codes</h2>
+            <button type="button" className="sacred-playlist-button" disabled={exporting || importingQuantumVoice}
+              onClick={() => openQuantumPreset('practice')}>Create repeat-along</button>
+            <button type="button" className="sacred-playlist-button" disabled={exporting || importingQuantumVoice}
+              onClick={() => openQuantumPreset('historical')}>Open the 55515 explainer</button>
+            {isQuantum && <QuantumCodeControls project={project} recordings={recordings} disabled={exporting || importingQuantumVoice}
+              onChange={patch => setProject(previous => ({ ...previous, ...patch }))} onImport={() => void importQuantumNarration()} />}
+            {historical && <p className="muted">{GATEWAY_CREDIT}</p>}
+          </section>
           <div className="sub-divider" />
           <h2>Format presets</h2>
           <div className="shorts-presets">
@@ -717,7 +765,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 onClick={() => {
                   if (!narration) return;
                   const script = generateScriptFromCues(narration.cues, narration.title);
-                  if (script) update('script', script);
+                  if (script) setProject(previous => ({ ...previous, script, historicalSource: undefined }));
                 }}
               >
                 Build scenes from narration captions
@@ -759,7 +807,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
               <div className="sub-divider" />
             </div>
           )}
-          <div className="shorts-script-fields">
+          {!isQuantum && <div className="shorts-script-fields">
             <h2>{isExplainer ? 'Opening hook & CTA' : 'Hook & script'}</h2>
             <label className="live-field">
               <span>Top hook (*word* = accent highlight)</span>
@@ -824,7 +872,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 )}
               </>
             )}
-          </div>
+          </div>}
         </aside>
 
         {/* Center column: Live Canvas Preview */}
@@ -833,7 +881,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
             <h1>{project.title}</h1>
             <p>{project.subtitle}</p>
           </div>
-          <div className="shorts-remix-bar" role="toolbar" aria-label="Quick remix controls">
+          {!isQuantum && !historical && <div className="shorts-remix-bar" role="toolbar" aria-label="Quick remix controls">
             <button
               type="button"
               className="remix-primary"
@@ -863,7 +911,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
             >
               Shuffle Sound
             </button>
-          </div>
+          </div>}
           <div className={`stage ${project.shape}`}>
             <canvas ref={canvasRef} aria-label="Shorts preview" />
           </div>
@@ -871,7 +919,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
             <button
               className="play-button"
               aria-label={playing ? 'Pause' : 'Play'}
-              disabled={exporting || loadingAudio || !audio}
+              disabled={exporting || loadingAudio || !audio || !validSequence}
               onClick={playing ? stopPlayback : play}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -923,7 +971,11 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
               <select
                 aria-label="Animation template"
                 value={project.template}
-                onChange={e => update('template', e.target.value as ShortTemplateId)}
+                onChange={e => {
+                  const template = e.target.value as ShortTemplateId;
+                  if (template === 'quantum-code') openQuantumPreset('practice');
+                  else setProject(previous => ({ ...previous, template, historicalSource: undefined }));
+                }}
               >
                 <option value="frequency-loop">Frequency Loop · Cosmic Hook</option>
                 <option value="frequency-compare">Frequency Compare · Live A/B Test</option>
@@ -933,6 +985,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 <option value="breath-challenge">Breath Challenge · Hold &amp; Rise</option>
                 <option value="sacred-short">Sacred Short · Library Recording</option>
                 <option value="explainer">Explainer · Scene timeline</option>
+                <option value="quantum-code">Quantum Codes · Repeat-along</option>
               </select>
 
               <select
@@ -1246,7 +1299,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                   </select>
                 </>
               )}
-              {project.template !== 'sacred-short' && !isExplainer && project.template !== 'breath-timer' && project.template !== 'frequency-loop' && project.template !== 'frequency-compare' && project.template !== 'vortex-affirmation' && (
+              {!isQuantum && project.template !== 'sacred-short' && !isExplainer && project.template !== 'breath-timer' && project.template !== 'frequency-loop' && project.template !== 'frequency-compare' && project.template !== 'vortex-affirmation' && (
                 <>
                   <label className="check">
                     <input type="checkbox" checked={project.useChakraStems} onChange={e => update('useChakraStems', e.target.checked)} />
@@ -1421,7 +1474,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                   </button>
                 </div>
               )}
-              {project.template !== 'sacred-short' && !isExplainer && project.template !== 'breath-timer' && (
+              {!isQuantum && project.template !== 'sacred-short' && !isExplainer && project.template !== 'breath-timer' && (
                 <>
                   <label className="range-label" htmlFor="shorts-duration">
                     Duration <span>{project.duration}s</span>

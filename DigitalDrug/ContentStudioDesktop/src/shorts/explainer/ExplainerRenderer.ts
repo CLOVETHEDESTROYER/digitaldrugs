@@ -1,4 +1,5 @@
 import { BRAND_THEMES, drawShortsBrand, type BrandTheme } from '../brandTheme.ts';
+import { GATEWAY_CREDIT } from '../quantum.ts';
 import type { ShortProject } from '../model.ts';
 import { drawCtaBanner, drawHookBlock, drawKineticCaption } from '../typography.ts';
 import { drawExplainerProp } from './props.ts';
@@ -112,12 +113,20 @@ export class ExplainerLayer {
     ctx.fillStyle = theme.accent;
     ctx.fillRect(w * 0.06, h * 0.018, w * 0.88 * Math.min(1, time / Math.max(0.1, total)), 5 * s);
 
-    if (hooked) drawHookBlock(ctx, w, h, project.hookText, theme, time, { align: 'center', yRatio: 0.1, size: 52, fadeIn: 0.4 });
+    if (hooked) drawHookBlock(ctx, w, h, project.hookText, theme, time, { align: 'center', yRatio: project.historicalSource ? .163 : .1, size: 52, fadeIn: 0.4 });
     const last = index === scenes.length - 1;
     if (project.captions && scene.caption && scene.prop !== 'statement') {
       drawKineticCaption(ctx, w, h, { start: scene.start, end: last ? Math.max(scene.end, total) : scene.end, text: scene.caption }, time, theme, project.captionStyle, 0.745);
     }
     if (last && local > 0.8) drawCtaBanner(ctx, w, h, project.ctaText, project.ctaSubtext, theme, 0.872, phase(local, 0.8, 0.5));
+    if (project.historicalSource === 'gateway-55515') {
+      ctx.save();
+      ctx.fillStyle = '#141312e8'; ctx.fillRect(w * .07, h * .112, w * .78, h * .039);
+      ctx.fillStyle = '#fff7e7'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `500 ${26 * Math.min(w / 1080, h / 1080)}px ${theme.sansFont}`;
+      ctx.fillText(GATEWAY_CREDIT, w * .46, h * .132, w * .73);
+      ctx.restore();
+    }
     drawShortsBrand(ctx, w, h, theme, { enabled: project.branding, handle: project.handle, position: 'bottom' });
   }
 }

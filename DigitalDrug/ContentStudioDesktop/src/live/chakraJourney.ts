@@ -2,6 +2,7 @@ import { CHAKRAS } from './soundPlan.ts';
 
 export type ChakraJourney = { enabled: boolean; direction: 'up' | 'down' | 'up-down'; captions: boolean; mode?: 'guided' | 'focus' | 'ambient'; focus?: string; repeat?: number; voice?: boolean; sustain?: number; entryDelay?: number; openingTone?: boolean; background?: 'wormhole' | 'still'; motion?: number };
 export const defaultChakraJourney = (): ChakraJourney => ({ enabled: false, direction: 'up-down', captions: true });
+export const chakraProgram = (mode: 'guided' | 'focus' | 'ambient' = 'guided'): ChakraJourney => ({ enabled: true, direction: 'up', captions: true, mode, focus: 'root', repeat: 60, voice: true, sustain: 45, entryDelay: 2, openingTone: true, background: 'wormhole', motion: .65 });
 export const CHAKRA_COLORS = ['#f36069', '#ff9c51', '#ffe078', '#89e4a8', '#65d5ef', '#aaa0ff', '#e2b6ff'];
 export const CHAKRA_HEIGHTS = [.775, .675, .578, .478, .378, .238, .151];
 export function parseChakraJourney(input: unknown): ChakraJourney {

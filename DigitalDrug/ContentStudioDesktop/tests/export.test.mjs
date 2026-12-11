@@ -11,7 +11,7 @@ const ffmpeg = require('ffmpeg-static');
 const { ExportJob, validateRequest } = require('../electron/export.cjs');
 function request() {
   return { duration: 2 / 30, width: 720, height: 1280, audio: wavBytes([new Float32Array(2940), new Float32Array(2940)], 44100),
-    recording: { id: 'fixture', title: 'Export fixture', fileName: 'fixture.wav', timing: 'timed' }, settings: {}, srt: '1\n00:00:00,000 --> 00:00:00,060\nTest\n' };
+    recording: { id: 'fixture', title: 'Export fixture', fileName: 'fixture.wav', timing: 'timed', words: [{ word: 'Test', start: 0, end: .06 }], scenes: [{ id: 's1', start: 0, end: .06, cue: 'Test', label: '', theme: 'river', motion: 'drift', pace: 'calm' }] }, settings: {}, srt: '1\n00:00:00,000 --> 00:00:00,060\nTest\n' };
 }
 test('rejects malformed export audio, geometry and duration', () => {
   assert.throws(() => validateRequest({ ...request(), duration: NaN }));
@@ -32,7 +32,10 @@ test('real encoder exports ordered frames, writes companions and cleans cancelle
     await job.write(jpeg, 0); await job.write(jpeg, 1);
     const video = await job.finish();
     assert.ok((await readFile(video)).length > 1000);
-    assert.equal(JSON.parse(await readFile(path.join(job.directory, 'project.json'), 'utf8')).frames, 2);
+    const receipt = JSON.parse(await readFile(path.join(job.directory, 'project.json'), 'utf8'));
+    assert.equal(receipt.frames, 2);
+    assert.deepEqual(receipt.recording.words, request().recording.words);
+    assert.deepEqual(receipt.recording.scenes, request().recording.scenes);
     assert.ok((await readFile(path.join(job.directory, 'captions.srt'), 'utf8')).includes('Test'));
     assert.deepEqual((await readdir(job.directory)).sort(), ['ZenWave.mp4', 'captions.srt', 'project.json']);
     for (const file of await readdir(job.directory)) await rm(path.join(job.directory, file));

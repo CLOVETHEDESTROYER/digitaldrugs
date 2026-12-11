@@ -13,7 +13,7 @@ export const AudioPreview = forwardRef<AudioPreviewHandle, { session: LiveSessio
   const block = session.blocks.find(b => b.id === selected);
   const recordingId = block && (block.kind === 'mantra' || block.kind === 'story') ? block.recordingId : session.mantraSchedule.recordings[0];
   const recording = recordings.find(r => r.id === recordingId);
-  const voice = guided ? { folder: 'Ritual', file: guide + '.wav' } : recording ? { folder: 'Audio', file: recording.fileName } : undefined;
+  const voice = guided ? { folder: 'Ritual', file: guide + '.wav' } : block?.kind === 'chakra' ? undefined : recording ? { folder: 'Audio', file: recording.fileName } : undefined;
   const currentChakra = active === 'mix' && session.chakraJourney.mode === 'focus' ? session.chakraJourney.focus ?? chakra : chakra;
   const snapshot = JSON.stringify({ settings: session.settings, chakraCues: session.chakraCues, chakraJourney: session.chakraJourney, narration: session.narration, ambientLevel: session.ambientLevel, voice });
   function stop() { version.current++; cleanup.current(); cleanup.current = () => {}; setActive(null); setStatus('Preview stopped.'); }

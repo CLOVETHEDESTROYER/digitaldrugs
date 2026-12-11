@@ -26,7 +26,7 @@ export default function LiveOutput() {
       setMessage('Preparing your session…'); publish({ ...CLOSED_STATE, status: 'preparing', message: 'Preparing session audio and visuals…' });
       try {
         const library: Recording[] = await loadLibrary();
-        const next = await LiveRuntime.prepare(canvas.current!, session, library, nextState => { if (!disposed && generation === current) { if (nextState.status === 'ready') state = nextState; else publish(nextState); } });
+        const next = await LiveRuntime.prepare(canvas.current!, session, library, nextState => { if (!disposed && generation === current) { if (nextState.status === 'ready' && !runtime) state = nextState; else publish(nextState); } });
         if (disposed || generation !== current) { next.dispose(); return; }
         runtime = next; setMessage(''); publish(state);
       } catch (error) {

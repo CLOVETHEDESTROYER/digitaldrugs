@@ -41,6 +41,8 @@ jobs:
           sparse-checkout: |
             DigitalDrug/ContentStudioDesktop
             DigitalDrug/ContentStudio
+            DigitalDrug/Audio/GuidedVoice/QuantumCodes
+            DigitalDrug/Models
           # The repository contains an unrelated folder with a trailing space.
       - uses: actions/setup-node@v4
         with:
@@ -94,6 +96,16 @@ jobs:
       - name: Package Windows ZIP
         if: matrix.target == 'win'
         run: npm run dist:win -- --publish never
+      - name: Verify the packaged Windows update
+        if: matrix.target == 'win'
+        shell: pwsh
+        run: |
+          $env:ZENWAVE_WINDOWS_EXE = (Resolve-Path 'release/win-unpacked/ZenWave Studio.exe').Path
+          npm run verify:windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run verify:quantum
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run verify:chakra-queue
       - uses: actions/upload-artifact@v4
         with:
           name: studio-release-${{ matrix.target }}-${{ matrix.arch }}

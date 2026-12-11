@@ -4,6 +4,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const { version } = require('../package.json');
+const { validateTiming } = require('./story-timing.cjs');
 
 const gpuCache = new Map();
 function detectGpuEncoder(executable) {
@@ -33,6 +34,7 @@ function validateRequest(request) {
   if (audio.toString('ascii', 0, 4) !== 'RIFF' || audio.toString('ascii', 8, 12) !== 'WAVE' || audio.readUInt32LE(24) !== 44100 || audio.readUInt16LE(22) !== 2 || audio.readUInt16LE(34) !== 16) throw new Error('Expected 44.1 kHz stereo PCM audio.');
   if (Math.abs((audio.length - 44) / (44100 * 4) - request.duration) > 0.002) throw new Error('Audio duration does not match the video.');
   if (!request.recording || typeof request.recording.title !== 'string' || request.recording.title.length > 300) throw new Error('Invalid recording.');
+  validateTiming(request.recording);
   if (typeof request.srt !== 'string' || request.srt.length > 200000) throw new Error('Invalid subtitles.');
   if (request.postText !== undefined && (typeof request.postText !== 'string' || request.postText.length > 20000)) throw new Error('Invalid post caption.');
   if (JSON.stringify(request.settings).length > 20000) throw new Error('Invalid settings.');
@@ -104,7 +106,7 @@ class ExportJob {
     await fs.rename(this.partialVideo, video);
     await fs.writeFile(path.join(this.directory, 'project.json'), JSON.stringify({
       schemaVersion: 1, appVersion: version, createdAt: new Date().toISOString(),
-      recording: { id: this.request.recording.id, title: this.request.recording.title, fileName: this.request.recording.fileName, timing: this.request.recording.timing, metadata: this.request.recording.metadata },
+      recording: { id: this.request.recording.id, title: this.request.recording.title, fileName: this.request.recording.fileName, timing: this.request.recording.timing, metadata: this.request.recording.metadata, ...validateTiming(this.request.recording) },
       settings: this.request.settings, duration: this.request.duration, fps: this.fps,
       encoder: this.encoderUsed,
       width: this.request.width, height: this.request.height, frames: this.count,

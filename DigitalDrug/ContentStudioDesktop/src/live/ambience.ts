@@ -2,10 +2,10 @@ import { sustainPCM } from './sustain';
 import { chakraToneEvents, RITUAL_GUIDES, chakraOrder, type ChakraJourney } from './chakraJourney';
 import { BEATS, NATURE, type Settings } from '../core/model';
 import { decode } from '../core/audio';
-import { CHAKRAS, natureMoment, natureSequence, type NatureRotation, type ChakraCues } from './soundPlan';
+import { CHAKRAS, cueEvents, natureMoment, natureSequence, type NatureRotation, type ChakraCues } from './soundPlan';
 import { TimedClips } from './timedClips';
 
-export async function createAmbience(context: AudioContext, settings: Settings, rotation: NatureRotation, chakra: ChakraCues, journey: ChakraJourney) {
+export async function createAmbience(context: AudioContext, settings: Settings, rotation: NatureRotation, chakra: ChakraCues, journey: ChakraJourney, reserveChakra = 0) {
   // Preload the selected, fixed-size catalog before going live: no downloads at handoffs.
   const buffers = new Map<string, AudioBuffer>();
   const sequence = natureSequence(settings.nature, rotation);
@@ -40,7 +40,7 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
   const beatGain = settings.beat === 'off' ? 0 : settings.beatLevel;
   const natureGain = buffers.size ? settings.natureLevel : 0;
   const chakraGain = chimes.length ? chakra.volume : 0;
-  const budget = Math.min(1, .28 / Math.max(.001, beatGain + natureGain + chakraGain));
+  const budget = Math.min(1, .28 / Math.max(.001, beatGain + natureGain + Math.max(chakraGain, reserveChakra)));
   const oscillators: OscillatorNode[] = [], beatNodes: AudioNode[] = [];
   if (settings.beat !== 'off' && beatGain > 0) {
     const merger = context.createChannelMerger(2); merger.connect(bus); beatNodes.push(merger);
@@ -51,8 +51,9 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
       oscillators.push(oscillator); beatNodes.push(gain);
     });
   }
+  let chakraGuard: ((time: number, durations: number[]) => { slot: number; index: number; at: number; duration?: number; release?: number }[]) | undefined;
   const chakraPlayer = new TimedClips(context, bus, chimes, chakra.interval, chakra.atStart, chakraGain * budget, true,
-    journey.enabled && journey.mode ? time => chimes.length ? chakraToneEvents(time, chakra.interval, journey) : [] : undefined);
+    time => chakraGuard ? chakraGuard(time, chimes.map(b => b.duration)) : journey.enabled && journey.mode ? chimes.length ? chakraToneEvents(time, chakra.interval, journey) : [] : cueEvents(time, chakra.interval, chakra.atStart, chimes.length));
   const guideBus = context.createGain(); guideBus.gain.value = .75; guideBus.connect(context.destination);
   const guidePlayer = new TimedClips(context, guideBus, guides, 120, true, 1, false, time => {
     const cycle = Math.floor(time / 1200);
@@ -61,10 +62,10 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
   let ducked: boolean | undefined;
   const nodes = new Map<number, { source: AudioBufferSourceNode; gain: GainNode }>();
   function stopNature() { for (const { source, gain } of nodes.values()) { source.stop(); source.disconnect(); gain.disconnect(); } nodes.clear(); }
-  function sync(time: number, playing: boolean) {
-    chakraPlayer.sync(time, playing); guidePlayer.sync(time, playing);
+  function sync(time: number, playing: boolean, options?: { suppressChakra: boolean; duck: boolean }) {
+    chakraPlayer.sync(time, playing && !options?.suppressChakra); guidePlayer.sync(time, playing);
     const local = time % 1200;
-    const speaking = playing && guides.some((buffer, i) => local >= RITUAL_GUIDES[i].at && local < RITUAL_GUIDES[i].at + buffer.duration);
+    const speaking = playing && (!!options?.duck || guides.some((buffer, i) => local >= RITUAL_GUIDES[i].at && local < RITUAL_GUIDES[i].at + buffer.duration));
     if (speaking !== ducked) { bus.gain.setTargetAtTime(speaking ? .4 : 1, context.currentTime, .3); ducked = speaking; }
     if (!playing) { stopNature(); return; }
     if (!buffers.size) return;
@@ -100,7 +101,8 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
     }
   }
   return {
-    left, right, sync,
+    left, right, sync, chakraBudget: budget,
+    guardChakra(guard: NonNullable<typeof chakraGuard>) { chakraGuard = guard; },
     chakraDuration(id: string) { return uniqueChimes.get(id)?.duration ?? 0; },
     state(time: number) {
       const moment = natureMoment(time, settings.nature, rotation);

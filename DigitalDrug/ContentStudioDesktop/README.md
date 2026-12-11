@@ -102,6 +102,15 @@ Next: actual LIVE Studio capture checks, long-session soak tests, live-session m
 
 The original Butterchurn and preset MIT notices and attribution are copied unchanged into `studio/Butterchurn` in every build. See `../ContentStudio/Sources/ZenWaveStudio/Resources/Butterchurn/THIRD-PARTY.md`. The application bundles `ffmpeg-static`; its FFmpeg binary license and source/build information ship beside the executable in `node_modules/ffmpeg-static`. Preserve those files and satisfy the included license's source-distribution requirements before distributing installers publicly. Electron's own notices ship with the runtime.
 
+## Quantum Codes in Shorts Studio
+
+Open **Shorts studio → Quantum Codes**. **Create repeat-along** offers eight sequences from the iOS app, the Gateway workbook's 55515 sequence and custom digits. Pick an intention, 30/45/60 seconds and either a studio backdrop or a body outline with an optional attention point. The opening prompt leads into displayed digits and room to repeat them, then a short grounding cue. Preview and export use the same timing. Leading zeros and digit groups survive saved drafts.
+
+Voice is off by default. Choose **ZenWave recorded guidance** for an iOS preset or **My narration** to attach a library story or import a clip. The voice plays once. Matching per-digit word timestamps from the recording's **Narration timing & scenes** editor drive individual highlights. Otherwise the whole sequence is highlighted while the clip plays. Choose a longer duration if your clip needs more room. The nature bed and recorded iOS guidance play offline.
+
+**Open the 55515 explainer** loads a 35-second editable script about the Monroe Institute's 1977 workbook. It includes source credit in the video and post copy. The existing Explainer controls can attach or generate narration from that script. Quantum Codes are presented as reflection practices. The historical preset attributes the workbook's claim about pain and describes the evidence limits.
+
+
 ## Stories and books
 
 Open **Stories & books** from Recordings. Import an MP3/WAV chapter with its title, author and reuse notes, or import a version 1 JSON story manifest beside its audio file. The imported library is stored in the desktop app's user-data folder. Audio is normalized locally and repeated imports of the same content reuse the recording ID. Chapters support up to ten minutes. Open a recording's **Story sources & credits** to save a portable story package.
@@ -125,9 +134,48 @@ A minimal manifest looks like this. Timed captions are optional and must fit ins
 
 For topic research or AI narration, start **Start ZenWave Story Engine.command** in the TikTokDownloader repository. In ZenWave, open **Stories & books**, connect to `http://127.0.0.1:8000`, and enter the service's API key if required. Provider credentials stay in that repository's `app/api/.env`. OpenAI and Gemini use their existing configuration. ElevenLabs uses `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` and optionally `ELEVENLABS_TTS_MODEL`.
 
-Create a 90-second topic project, research it, refresh progress, review the script and claims, approve the saved script, then generate narration. Import the completed narration into the library. Alternatively, paste approved book text and choose a provider and voice to generate narration directly. Generated narration is cached by text, model and voice. Supply an effective character rate to estimate cost with your current provider pricing. Generated audio currently imports without timed captions. Import a manifest with aligned cues for captioned output.
+Create a 90-second topic project, research it, refresh progress, review the script and claims, approve the saved script, then generate narration. Import the completed narration into the library. Alternatively, paste approved book text and choose a provider and voice to generate narration directly. Generated narration is cached by text, model and voice. Supply an effective character rate to estimate cost with your current provider pricing. After import, select **Narration timing & scenes** in the recording library to add timing and layered scenes.
+
+### Narration timing and layered scenes
+
+1. Select an imported story, then open **Narration timing & scenes**. Import Whisper JSON (`words: [{word,start,end}]`, a word array, or `segments[].words`), or choose **Transcribe narration locally**. Times are seconds relative to this exact audio file. Local transcription requires Python 3 on PATH (`python3` on macOS, `python` on Windows) with `faster-whisper` installed in that interpreter. First use downloads the `small` model; subsequent runs use its cache. No narration is sent to a hosted transcription API. The dependency/model are optional and are not bundled in installers; JSON import needs neither. Install the optional dependency with `python3 -m pip install faster-whisper` (macOS) or `python -m pip install faster-whisper` (Windows).
+2. Review the timed transcript. Rebuild captions as calm phrases (up to seven words) or short captions (two words). Actual speech gaps are preserved; narration is never silence-trimmed or regenerated by this editor.
+3. **Draft scenes from captions** creates an editable plan, normally at least 24 seconds apart for relaxed pacing or nine seconds for story pacing, when enough captions are available. Choose river, temple, forest or cosmos landscapes and drift, push-in or lateral camera moves. These are original procedural landscapes with distant, middle and foreground layers; no external artwork or Remotion installation is needed. Choose landscapes to suit the topic; the draft cycles landscapes rather than researching their meaning.
+4. Set each scene's spoken phrase and select **Align scene cues** to match word timings in order. Repeated phrases match forward; unmatched phrases produce an error. Alternatively edit start seconds directly. Saving uses each next scene start as the previous scene's end. Review the preview scrubber, then **Save timing & scenes**.
+
+Recording preview and MP4 exports use the plan with smooth scene crossfades. LIVE Story blocks follow their chapter audio clock, including pauses, repeated chapters and session loops. Ambient/Quick Relax, breathing and chakra playback continue using their existing visuals and stereo audio. Turn off **Layered story scenes** in Recordings or LIVE visual settings to use the animation playlist for a story too. Captions can be disabled independently.
+
+Timing edits are saved atomically beside the imported recording, preserving its audio and ID. Portable story packages and exported project receipts include `words` and `scenes`; older version 1 manifests remain compatible. Optional fields use this format:
+
+```json
+{
+  "words": [{"word": "The", "start": 0.2, "end": 0.5}],
+  "scenes": [{"id": "scene-1", "start": 0.2, "end": 30, "cue": "The river rose", "label": "", "theme": "river", "motion": "drift", "pace": "calm"}]
+}
+```
+
+Words and scenes must have ordered, non-overlapping intervals within the audio. Scene IDs are bounded identifiers, never file paths. `npm run verify:story-timeline` exercises word import, phrase alignment, narrow layout, restart persistence, real MP4/SRT output, and LIVE transitions/pause/loop behavior in a separate test profile.
 
 In **Live sessions**, add a **Story** block and select an imported chapter. Story blocks play once by default and support pause, complete-chapter Next, narration level, visual choice and saved sessions. Fiction and speculation labels appear in the displayed story title. The current LIVE limits remain ten unique recordings, twenty minutes of unique decoded audio, and one hour per session pass, with looping available.
+
+### Chakra segments in the LIVE queue
+
+Use **+ Chakra** to add a chakra practice alongside Ambient, Story, Mantra, Breath and Reflection blocks. A session can run **chakra practice → narrated story → relaxation → another chakra practice** automatically. Select a chakra card to edit its settings:
+
+- **Guided ritual** retains its complete twenty-minute program, including opening, seven chakras, integration and closing. Spoken guidance is optional.
+- **Single chakra focus** holds your selected chakra; its total segment duration is editable.
+- **Ambient chakra journey** follows your direction and seconds-per-chakra settings for an editable total duration.
+- Each segment retains its own tone volume, sustain, repetition, motion, background and journey captions. Nature and binaural selections remain shared across the session so the bed continues between blocks. Animation rotation also retains its continuous session clock outside the chakra view.
+
+Playback switches the chakra column, tones and guidance on only for their segment. Short visual crossfades connect chakra and ordinary queue blocks. Recorded stories use their original audio/caption/scene clocks when their turn arrives. Timed mantra narration and global chakra chimes are suppressed inside queued chakra practice; timed narration is faded/cut at the segment boundary. The nature/binaural bed softens during queued ritual guidance. No paid generation or transcription API is required.
+
+Pause freezes the segment's sound and motion; resume continues from the same point. **Next block** while playing finishes the current chakra section (or focus/ambient tone interval), then advances. While paused, Next selects the following block immediately. Restart returns to the first block. Repeating a session resets each chakra segment's local clock, tones and guidance for the new pass.
+
+Existing full-session Chakra Journey files still load and play as before. Choose **Use chakra as queue segment** to convert a standard single-ambient-block journey while retaining its settings. Adding a block to one of those journeys also converts it first. Unusual legacy journeys with multiple blocks must be saved/reorganized before conversion; their existing playback is preserved. The **Chakra Journey LIVE** shortcut still opens a standalone ritual and retains the previous draft for restoration.
+
+Queue segments are saved as an additional `kind: "chakra"` block in the version 1 session format, with `seconds`, `journey` and `tones` fields. Open these new mixed sessions in an updated desktop build; earlier builds do not recognize chakra blocks. The existing thirty-block and one-hour-per-pass limits apply. Tone buffers are shared across the queue, including duplicates and loops; guidance is decoded once.
+
+`npm run verify:chakra-queue` uses a disposable profile to exercise legacy conversion, independent heart/crown settings, saved session data, narrow layout, real chakra/story/ambient audio and visuals, boundary timing, pause/resume, Next, Restart and looping. It also checks the queued guided opening and stopping guidance before an ambient block. `npm run verify:chakra` retains coverage for the original standalone journey.
 
 `node scripts/verify-stories.mjs` exercises story import, duplicate imports, persistence after restart, playback, real MP4 export with metadata/SRT and Story playback through the clean LIVE output.
 
