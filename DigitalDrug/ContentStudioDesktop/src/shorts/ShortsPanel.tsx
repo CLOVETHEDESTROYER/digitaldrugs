@@ -1,3 +1,7 @@
+import { loadChakraFigure } from '../core/chakraFigure';
+import { retimeChakraScenes } from './sceneCues';
+import { SceneInspector, SceneTrack, useSceneEditor } from './SceneTimelineEditor';
+import { CINEMATIC_VISUALS } from '../core/visualDesign';
 import { VisualDesignControls } from '../components/VisualDesignControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
@@ -38,6 +42,10 @@ import { QuantumCodeControls } from './QuantumCodeControls';
 import { compileQuantum, defaultQuantum, GATEWAY_CREDIT, quantumSequence, validQuantumDigits, type QuantumTimeline } from './quantum';
 import { breathTimerDuration, resolveBreathPhases } from './templates/breathTimer';
 import { shuffleAll, shuffleSound, shuffleText, shuffleVisual } from './remix';
+
+function usesRadiantFigure(project: ShortProject) {
+  return project.chakraFigure === 'radiant' && (project.template === 'frequency-spine' || project.template === 'breath-challenge');
+}
 
 function initialShortProject(): ShortProject {
   try {
@@ -150,7 +158,11 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   const [importingQuantumVoice, setImportingQuantumVoice] = useState(false);
 
   const update = <K extends keyof ShortProject>(key: K, value: ShortProject[K]) => {
-    setProject(prev => ({ ...prev, [key]: value }));
+    setProject(prev => {
+      const next = { ...prev, [key]: value };
+      if (key === 'duration') retimeChakraScenes(prev, next);
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -213,9 +225,20 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     };
   }, [project.shape]);
 
+  // Loading a visual must not restart the audio or move the playhead.
+  const radiant = usesRadiantFigure(project);
+  useEffect(() => {
+    if (!radiant) return;
+    let cancelled = false;
+    loadChakraFigure().then(() => {
+      if (!cancelled && !sourceRef.current) renderFrame(offsetRef.current);
+    }).catch(err => { if (!cancelled) setError(String(err)); });
+    return () => { cancelled = true; };
+  }, [radiant]);
+
   // Re-render current frame immediately on any visual/text/theme/safe-zone change
   useEffect(() => {
-    renderFrame(offsetRef.current);
+    if (!sourceRef.current) renderFrame(offsetRef.current);
   }, [project, recording, audio, customImageUrl]);
 
   function loadCustomBackdropUrl(url: string, label: string) {
@@ -416,6 +439,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     let engine: ShortsRenderer | undefined;
     let id: string | undefined;
     try {
+      if (usesRadiantFigure(targetProject)) await loadChakraFigure();
       const [width, height] = dimensions(targetProject.shape, targetProject.quality);
       const targetRec = recordings.find(r => r.id === targetProject.recordingId) ?? recordings[0] ?? null;
       const targetNarr = recordings.find(r => r.id === targetProject.narrationId) ?? null;
@@ -548,8 +572,11 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   }
 
   const totalDuration = audio?.duration ?? project.duration;
+  const timelineActive = project.sceneTimeline?.enabled;
+  const sceneEditor = useSceneEditor(project, audioRef.current, isExplainer ? narration : recording, time,
+    exporting || loadingAudio || !audio || !validSequence, seek, timeline => update('sceneTimeline', timeline));
   const curatedBackdrops = useMemo(
-    () => (window.ZenWavePresets ?? []).filter(v => ['space', 'sacred', 'story', 'showcase', 'immersive'].includes(v.collection ?? '')).map(v => v.id),
+    () => (window.ZenWavePresets ?? []).filter(v => ['space', 'sacred', 'story', 'showcase', 'immersive', 'cinematic'].includes(v.collection ?? '')).map(v => v.id),
     [],
   );
 
@@ -561,6 +588,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
       title: draft.title,
       subtitle: draft.subtitle,
       template: draft.template,
+      sceneTimeline: undefined,
       historicalSource: undefined,
       theme: draft.theme,
       duration: draft.duration,
@@ -881,12 +909,22 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
             <h1>{project.title}</h1>
             <p>{project.subtitle}</p>
           </div>
-          {!isQuantum && !historical && <div className="shorts-remix-bar" role="toolbar" aria-label="Quick remix controls">
+          {!timelineActive && isQuantum && <div className="shorts-remix-bar quantum-looks" role="group" aria-label="Cinematic light">
+            {CINEMATIC_VISUALS.map(scene => (
+              <button key={scene.id} type="button" disabled={exporting}
+                aria-pressed={project.quantum?.visual === scene.id}
+                onClick={() => update('quantum', { ...(project.quantum ?? defaultQuantum()), visual: scene.id })}>
+                <span style={{ background: `radial-gradient(circle at 35% 30%, ${scene.colors[2]}, ${scene.colors[0]} 35%, ${scene.colors[1]})` }} />
+                {scene.title}
+              </button>
+            ))}
+          </div>}
+          {!timelineActive && !isQuantum && !historical && <div className="shorts-remix-bar" role="toolbar" aria-label="Quick remix controls">
             <button
               type="button"
               className="remix-primary"
               disabled={exporting}
-              onClick={() => { stopPlayback(); setProject(prev => shuffleAll(prev, curatedBackdrops)); setStatus('Remixed new Short'); }}
+              onClick={() => { stopPlayback(); setProject(prev => ({ ...shuffleAll(prev, curatedBackdrops), sceneTimeline: undefined })); setStatus('Remixed new Short'); }}
             >
               Shuffle All
             </button>
@@ -915,6 +953,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
           <div className={`stage ${project.shape}`}>
             <canvas ref={canvasRef} aria-label="Shorts preview" />
           </div>
+          <SceneTrack editor={sceneEditor} />
           <div className="transport">
             <button
               className="play-button"
@@ -964,6 +1003,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
         {/* Right column: Brand Kit, Visuals, Audio & Export */}
         <aside className="inspector" aria-label="Shorts brand and export settings">
+          <SceneInspector editor={sceneEditor} />
           <VisualDesignControls value={project.visualDesign} disabled={exporting} onChange={value => update('visualDesign', value)} />
           <fieldset disabled={exporting}>
             <section>
@@ -974,7 +1014,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 onChange={e => {
                   const template = e.target.value as ShortTemplateId;
                   if (template === 'quantum-code') openQuantumPreset('practice');
-                  else setProject(previous => ({ ...previous, template, historicalSource: undefined }));
+                  else setProject(previous => ({ ...previous, template, historicalSource: undefined, sceneTimeline: undefined }));
                 }}
               >
                 <option value="frequency-loop">Frequency Loop · Cosmic Hook</option>
@@ -1022,13 +1062,13 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                       </option>
                     ))}
                   </select>
-                  <select
+                  {!timelineActive && <select
                     aria-label="Background visual"
                     value={project.visualId}
                     onChange={e => update('visualId', e.target.value)}
                   >
                     <VisualOptions />
-                  </select>
+                  </select>}
                 </>
               )}
 
@@ -1048,7 +1088,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
               {(project.template === 'frequency-loop' || project.template === 'frequency-compare' || project.template === 'vortex-affirmation' || project.template === 'breath-timer') && (
                 <>
-                  <select
+                  {!timelineActive && <select
                     aria-label="Moving WebGL backdrop"
                     value={project.backdropVisual}
                     onChange={e => update('backdropVisual', e.target.value)}
@@ -1056,7 +1096,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                     <option value="">Backdrop: Clean Obsidian / Cosmic</option>
                     <option value="cymatics-live">Live Cymatics · Chladni Waves (WebGL2)</option>
                     <VisualOptions />
-                  </select>
+                  </select>}
                   <select
                     aria-label="Atmosphere overlay"
                     value={project.atmosphere}
@@ -1068,7 +1108,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                       </option>
                     ))}
                   </select>
-                  <div className="shorts-backdrop-tools">
+                  {!timelineActive && <div className="shorts-backdrop-tools">
                     <label className="shorts-file-btn">
                       <span>{customImageUrl ? 'Replace image' : 'Use custom image'}</span>
                       <input
@@ -1099,7 +1139,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                         Clear image
                       </button>
                     )}
-                  </div>
+                  </div>}
                 </>
               )}
 
@@ -1240,12 +1280,20 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 </>
               )}
 
+              {(project.template === 'frequency-spine' || project.template === 'breath-challenge') && (
+                <label className="live-field">Chakra figure
+                  <select value={project.chakraFigure ?? 'spine'} onChange={e => update('chakraFigure', e.target.value as ShortProject['chakraFigure'])}>
+                    <option value="radiant">Radiant · unfolding lotuses</option>
+                    <option value="spine">{project.template === 'frequency-spine' ? 'Classic · mandala spine' : 'Classic · silhouette'}</option>
+                  </select>
+                </label>
+              )}
               {project.template === 'frequency-spine' && (
                 <>
-                  <label className="check">
+                  {project.chakraFigure !== 'radiant' && <label className="check">
                     <input type="checkbox" checked={project.showGlyphs} onChange={e => update('showGlyphs', e.target.checked)} />
                     Sanskrit glyphs in orb
-                  </label>
+                  </label>}
                   <label className="check">
                     <input type="checkbox" checked={project.showHz} onChange={e => update('showHz', e.target.checked)} />
                     Show Hz frequency label

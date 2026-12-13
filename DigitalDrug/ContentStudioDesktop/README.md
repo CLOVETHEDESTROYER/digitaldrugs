@@ -2,6 +2,26 @@
 
 A shared offline desktop studio for macOS and Windows, built alongside the original Swift app in `../ContentStudio`. It includes recording exports, Shorts Studio and hosted LIVE sessions. The two studios have separate release channels and settings; the shared studio does not yet have full feature parity with the Swift studio. See the [immersive library guide](docs/immersive-library.md) for current visual controls and verification scope.
 
+### Cinematic light
+
+Choose **Solar Halo**, **Tidal Light**, **Lotus Bloom** or **Energy Body** from the Cinematic light group in Recordings, LIVE and Shorts. These four Three.js scenes bring the shared library to 39 visuals. The immersive controls adjust their palette, speed, depth, movement, sound response and detail. Quick Relax includes them in its rotation.
+
+### Cinematic timeline in Shorts Studio
+
+Open a preset and select **Create scene timeline** under the preview. The studio uses word timings or captions for narrated clips, script scenes for silent explainers, reading phases for Quantum Codes, and tone or breathing cues for timed practices. It spaces scenes evenly when timing cues are unavailable. The waveform represents the full audio mix. Gold marks show cue starts.
+
+- Click a scene to preview its midpoint. Click the waveform or scrub the playback slider and choose **Split here**. Each scene needs at least half a second, with up to 24 scenes.
+- Drag scenes or use **Earlier** and **Later** to move their looks between time slots. The sound and captions stay in place. Set **Start (s)** or **Align start** to adjust a boundary.
+- Pick a visual, camera move and travel amount. Immersive and cinematic scenes also support palette overrides. Choose a cut, crossfade, zoom dissolve or dip to black on the incoming scene. Dissolves use at most half of either neighboring scene.
+- **Dissolve back to opening** blends the background back into the first scene at the end. The audio and overlays keep their normal timing. **Disable** returns to the original backdrop and retains edits for **Resume scene timeline**.
+- Save a draft to keep the timeline. Preview, MP4 and queued renders use the same scene settings. After a narration or script change, use **Rebuild scenes from timing** to replace existing edits. Scenes after the audio ends stay saved and are skipped.
+
+### Radiant chakra figure
+
+In **Live sessions**, open Chakra Journey or add a **+ Chakra** queue segment. Choose **Chakra figure → Radiant · unfolding lotuses** for the seated figure with breathing motion, colored petals, traveling light and ripples on each tone. **Animation strength** adjusts motion. The guided ritual observes the tone entry delay and illuminates all seven centers during integration. **Classic** restores the labeled artwork.
+
+In **Shorts studio**, the **7 Chakra Bija Sounds** and **7 Chakra Breath Challenge** presets offer Radiant and their original Classic designs. Create a timeline for synchronized backgrounds. Changing duration keeps unmodified chakra boundaries aligned with the tones. Manually retimed scenes retain their absolute start times.
+
 ### Immersive journeys (0.7.1)
 
 Eight new original scenes bring the library to **35 visuals**: Gravitational Cathedral, Aurora River, Crystal Observatory, Stellar Nursery, Liquid Opal, Infinite Mosaic, Silk Galaxy and Resonance Garden. They combine GLSL, Three.js and original Butterchurn feedback artwork. All work in Recordings, LIVE and Shorts backgrounds, with six palettes and shared speed, depth, movement, sound-response and Light-detail controls. Narration remains excluded from visual analysis. Use **Use immersive journey playlist** for all eight with editable timed crossfades. Existing saved selections stay intact. See [controls, renderer contract and verification](docs/immersive-library.md).
@@ -36,7 +56,7 @@ For interface development, run `npm run dev` and open the local URL. That browse
 ## Make a video
 
 1. Choose a recording. Search covers titles and subtitles.
-2. Choose from 35 visuals: eight Immersive journeys, six sacred geometry scenes, eight ZenWave showcase effects, four space journeys, six MilkDrop classics, two Three.js story scenes and the dimensional ZenWave brand model. The same catalog is available in recording preview, MP4 export, each LIVE block and automatic rotation. See the [narrated story and LIVE implementation plan](docs/story-live-plan.md).
+2. Choose from 39 visuals, including four Cinematic light scenes, eight Immersive journeys, six sacred geometry scenes, eight ZenWave showcase effects, four space journeys, six MilkDrop classics, two Three.js story scenes and the dimensional ZenWave brand model. The same catalog is available in recording preview, MP4 export, each LIVE block and automatic rotation. See the [narrated story and LIVE implementation plan](docs/story-live-plan.md).
 3. Optionally add Delta (100/103 Hz), Theta (200/207 Hz), or Alpha (400/410 Hz) stereo tones and one of seven nature sounds. Levels share a background gain budget; narration is kept separate from motion analysis.
 4. Play, pause, or seek the preview. Enable captions and the wordmark as needed. Morning/evening captions are estimates and are identified in the interface.
 5. Choose portrait, square, or landscape; 720p or 1080p; and the full recording or its first 10/30 seconds.
@@ -104,7 +124,7 @@ The original Butterchurn and preset MIT notices and attribution are copied uncha
 
 ## Quantum Codes in Shorts Studio
 
-Open **Shorts studio → Quantum Codes**. **Create repeat-along** offers eight sequences from the iOS app, the Gateway workbook's 55515 sequence and custom digits. Pick an intention, 30/45/60 seconds and either a studio backdrop or a body outline with an optional attention point. The opening prompt leads into displayed digits and room to repeat them, then a short grounding cue. Preview and export use the same timing. Leading zeros and digit groups survive saved drafts.
+Open **Shorts studio → Quantum Codes**. **Create repeat-along** offers eight sequences from the iOS app, the Gateway workbook's 55515 sequence and custom digits. Pick an intention and 30, 45 or 60 seconds. New practices start with Tidal Light. Use the four buttons above the preview to change cinematic scenes, or choose Ambient animation or Body outline under **Practice visual**. Energy Body and Body outline offer attention points for the head, shoulders, chest, hands and feet. In cinematic scenes each timed digit pulses with the light. In landscape the text sits beside the scene. The opening prompt leads into displayed digits and room to repeat them, then a short grounding cue. Preview and export use the same timing. Leading zeros and digit groups survive saved drafts.
 
 Voice is off by default. Choose **ZenWave recorded guidance** for an iOS preset or **My narration** to attach a library story or import a clip. The voice plays once. Matching per-digit word timestamps from the recording's **Narration timing & scenes** editor drive individual highlights. Otherwise the whole sequence is highlighted while the clip plays. Choose a longer duration if your clip needs more room. The nature bed and recorded iOS guidance play offline.
 

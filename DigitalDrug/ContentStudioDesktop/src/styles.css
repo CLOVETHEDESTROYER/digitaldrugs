@@ -151,14 +151,44 @@
 .shorts-gen-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
 @media (max-width: 680px) { .shorts-gen-grid { grid-template-columns: 1fr; } }
 
-.visual-design { margin: 16px 0; padding: 12px; border: 1px solid #38424a; border-radius: 10px; min-width: 0; }
+.inspector fieldset.visual-design, .live-shell fieldset.visual-design { margin: 16px 0; padding: 12px; border: 1px solid #38424a; border-radius: 10px; min-width: 0; }
 .visual-design legend { padding: 0 6px; font-size: .86rem; color: #c9dedd; }
 .visual-design select, .visual-design input[type=range] { width: 100%; }
-.visual-design button { margin-top: 8px; }
+.shorts-shell .inspector > .visual-design { margin: 18px 20px 0; }
+.visual-design button { margin-top: 10px; padding: 8px 12px; background: #242c2a; color: #e2e9e0; border: 1px solid #48564e; border-radius: 6px; font-size: 12px; }
+.visual-design button:hover:enabled { border-color: var(--accent); }
 
+.quantum-looks button { display: inline-flex; align-items: center; gap: 7px; }
+.quantum-looks button[aria-pressed="true"] { border-color: var(--accent); background: #29362d; color: #fff; }
+.quantum-looks button span { width: 12px; height: 12px; border-radius: 50%; }
 .quantum-section { margin: 18px 0 8px; }
 .quantum-section h2 { margin: 0 0 10px; }
 .quantum-section .sacred-playlist-button { margin-bottom: 8px; }
 .quantum-controls { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 12px 0 0; min-width: 0; }
 .quantum-controls .quantum-sequence { font: 600 16px ui-monospace, monospace; letter-spacing: .035em; overflow-wrap: anywhere; margin: 10px 0; }
 .quantum-controls p { margin: 8px 0; }
+
+/* Shorts scene track and inspector */
+.scene-create, .scene-tools { display:flex; flex-wrap:wrap; align-items:center; gap:7px; color:var(--muted); font-size:12px; }
+.scene-create { margin-top:12px; justify-content:center; gap:12px; }
+.scene-create button, .scene-tools button { border:1px solid #445653; border-radius:6px; background:#1b2626; padding:6px 10px; color:#d7ebe3; font-size:12px; }
+.scene-create button:hover:enabled, .scene-tools button:hover:enabled { border-color:var(--accent); }
+.scene-track { border:0; min-width:0; padding:0; margin:10px 0 0; flex:none; }
+.scene-tools strong { color:#edf4ef; font-size:13px; margin-right:auto; }
+.scene-tools span, .scene-inspector h2 span { font-variant-numeric:tabular-nums; }
+.scene-rail { position:relative; margin-top:9px; }
+.scene-clips { display:flex; }
+.scene-clips button { flex:none; min-width:0; height:34px; border-radius:5px; border:1px solid #0a1111; text-align:left; text-indent:6px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#ecf2ef; font-size:11px; padding:0; cursor:grab; }
+.scene-clips button:hover { border-color:#b6d1c3; }
+.scene-clips button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.scene-rail svg { width:100%; margin-top:3px; height:23px; display:block; background:#111919; cursor:crosshair; }
+.scene-rail i { position:absolute; top:-3px; bottom:0; width:2px; background:#fff7db; box-shadow:0 0 4px #000; pointer-events:none; }
+.scene-rail i::before { position:absolute; left:-3px; content:""; border:4px solid transparent; border-top:6px solid #fff7db; }
+.scene-inspector h2 { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; }
+.scene-inspector h2 span, .scene-inspector p { color:var(--accent); font-size:12px; font-weight:400; letter-spacing:normal; }
+.scene-inspector p { margin-bottom:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.scene-inspector label:not(.check) { display:flex; flex-direction:column; min-width:0; gap:5px; font-size:12px; margin-bottom:10px; color:#c0ccca; }
+.scene-pair { display:grid; grid-template-columns:1.2fr 1fr; gap:10px; }
+.scene-inspector input[type=number], .scene-inspector select { min-width:0; width:100%; min-height:34px; padding:6px; font-size:12px; background:#1b1f21; border:1px solid #42494c; border-radius:6px; color:#edf0eb; }
+.scene-inspector input[type=range] { height:34px; }
+.scene-inspector .text-button { margin-top:14px; }

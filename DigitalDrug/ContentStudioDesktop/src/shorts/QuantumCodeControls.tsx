@@ -1,3 +1,4 @@
+import { CINEMATIC_VISUALS } from '../core/visualDesign';
 import { VisualOptions } from '../components/VisualOptions';
 import type { Recording } from '../core/model';
 import type { ShortProject } from './model';
@@ -38,16 +39,22 @@ export function QuantumCodeControls({ project, recordings, disabled, onChange, o
         {QUANTUM_DURATIONS.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
       </select>
     </label>
-    <label className="live-field">Practice visual
+    {!project.sceneTimeline?.enabled && <label className="live-field">Practice visual
       <select aria-label="Practice visual" value={settings.visual} onChange={e => change({ visual: e.target.value as QuantumSettings['visual'] })}>
-        <option value="ambient">Ambient animation</option><option value="body">Body outline</option>
+        <optgroup label="Cinematic light">
+          {CINEMATIC_VISUALS.map(scene => <option key={scene.id} value={scene.id}>{scene.title}</option>)}
+        </optgroup>
+        <option value="ambient">Ambient animation</option>
+        <option value="body">Body outline</option>
       </select>
-    </label>
-    {settings.visual === 'body' ? <label className="live-field">Attention point
+    </label>}
+    {(project.sceneTimeline?.enabled ? project.sceneTimeline.shots.some(s => s.visual === 'cinematic-body')
+      : settings.visual === 'body' || settings.visual === 'cinematic-body') && <label className="live-field">Attention point
       <select aria-label="Attention point" value={settings.focus} onChange={e => change({ focus: e.target.value as QuantumSettings['focus'] })}>
         {BODY_FOCUS.map(region => <option key={region} value={region}>{region[0].toUpperCase() + region.slice(1)}</option>)}
       </select>
-    </label> : <label className="live-field">Ambient backdrop
+    </label>}
+    {!project.sceneTimeline?.enabled && settings.visual === 'ambient' && <label className="live-field">Ambient backdrop
       <select aria-label="Ambient backdrop" value={project.backdropVisual} onChange={e => onChange({ backdropVisual: e.target.value })}>
         <option value="">Slow light rings</option><VisualOptions />
       </select>

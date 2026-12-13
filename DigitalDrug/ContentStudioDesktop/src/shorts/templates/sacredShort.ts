@@ -21,9 +21,11 @@ export class SacredShortLayer {
     audio: PreparedAudio | null,
     recording: Recording,
     project: ShortProject,
+    backdrop?: HTMLCanvasElement,
   ) {
     const nextKey = `${w}x${h}:${recording.id}:${project.visualId}:${JSON.stringify(project.visualDesign)}`;
-    if (!this.studio || this.key !== nextKey) {
+    if (backdrop) this.dispose();
+    else if (!this.studio || this.key !== nextKey) {
       this.studio?.dispose();
       const settings: Settings = {
         visualDesign: project.visualDesign,
@@ -43,7 +45,7 @@ export class SacredShortLayer {
       this.key = nextKey;
     }
 
-    const baseCanvas = this.studio.render(time, audio, { drawText: false });
+    const baseCanvas = backdrop ?? this.studio!.render(time, audio, { drawText: false });
     ctx.drawImage(baseCanvas, 0, 0, w, h);
 
     const theme = BRAND_THEMES[project.theme];

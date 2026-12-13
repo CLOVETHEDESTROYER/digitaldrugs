@@ -80,7 +80,7 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
         previousJourneySession.current = session; setCanRestoreJourney(true);
         try { localStorage.setItem('zenwave.live.beforeJourney.v1', JSON.stringify(session)); } catch { /* The in-memory backup remains available. */ }
       }
-      const curated = window.ZenWavePresets.filter(item => ['space', 'story', 'sacred', 'showcase', 'brand', 'immersive'].includes(item.collection ?? ''));
+      const curated = window.ZenWavePresets.filter(item => ['space', 'story', 'sacred', 'showcase', 'brand', 'immersive', 'cinematic'].includes(item.collection ?? ''));
       const chakraPreset = chakraJourneySession();
       chakraPreset.settings = { ...chakraPreset.settings, beat: session.settings.beat, beatLevel: session.settings.beatLevel, nature: session.settings.nature, natureLevel: session.settings.natureLevel };
       chakraPreset.natureRotation = { ...session.natureRotation };

@@ -1,5 +1,9 @@
 import type { ShortPreparedAudio as PreparedAudio } from './audioMix.ts';
 import { compileQuantum, defaultQuantum } from './quantum.ts';
+import { ScenePlayer } from './ScenePlayer';
+import { newShot } from './sceneTimeline';
+import { quantumLayout, drawQuantumOverlay } from './templates/cinematicQuantum';
+import { isCinematic } from '../core/visualDesign';
 import { renderQuantumCode } from './templates/quantumCode.ts';
 import type { Recording, Settings } from '../core/model.ts';
 import { StudioRenderer } from '../core/renderer.ts';
@@ -46,6 +50,7 @@ export class ShortsRenderer {
   private cymatics?: CymaticsRenderer;
   private cymaticsHero?: CymaticsRenderer;
   private threeHero?: ThreeHeroRenderer;
+  private player?: ScenePlayer;
   private customBgCanvas?: HTMLCanvasElement;
   private parsed: { script: string | null; scenes: ExplainerScene[] } = { script: null, scenes: [] };
 
@@ -152,33 +157,56 @@ export class ShortsRenderer {
     const level = computeAudioRms(audio, time);
     const theme = BRAND_THEMES[project.theme];
 
-    if (project.template === 'quantum-code') {
-      const settings = project.quantum ?? defaultQuantum();
-      const backdrop = settings.visual === 'ambient' ? this.renderBackdrop(time, level, audio, project, recording) : null;
-      renderQuantumCode(ctx, w, h, time, project, audio?.quantum ?? compileQuantum(project), backdrop);
+    const practice = project.template === 'quantum-code' ? project.quantum ?? defaultQuantum() : null;
+    const scenes = project.sceneTimeline?.enabled ? project.sceneTimeline :
+      practice && isCinematic(practice.visual) ? { enabled: true, loop: false, shots: [newShot(0, practice.visual)] } : undefined;
+    const timeline = practice ? audio?.quantum ?? compileQuantum(project) : null;
+    // Keep the numbers anchored across dissolves, including sequences containing Energy Body.
+    const layout = practice && timeline && scenes ? quantumLayout(w, h, time, project, practice, timeline,
+      scenes.shots.some(s => s.visual === 'cinematic-body') ? 'cinematic-body' : scenes.shots[0].visual) : null;
+    let background: HTMLCanvasElement | undefined;
+    if (scenes) {
+      if (this.backdropStudio) {
+        this.backdropStudio.dispose();
+        this.backdropStudio = undefined;
+      }
+      this.player ??= new ScenePlayer(w, h);
+      background = this.player.draw(time, audio, project, scenes, layout?.frame);
+    } else if (this.player) {
+      this.player.dispose();
+      this.player = undefined;
+    }
+    if (practice && timeline) {
+      if (background && layout) {
+        ctx.drawImage(background, 0, 0);
+        drawQuantumOverlay(ctx, w, h, project, practice, timeline, layout, !!project.sceneTimeline?.enabled);
+      } else {
+        const backdrop = practice.visual === 'ambient' ? this.renderBackdrop(time, level, audio, project, recording) : null;
+        renderQuantumCode(ctx, w, h, time, project, timeline, backdrop);
+      }
     } else if (project.template === 'frequency-spine') {
-      renderFrequencySpine(ctx, w, h, time, level, project);
+      renderFrequencySpine(ctx, w, h, time, level, project, background);
     } else if (project.template === 'frequency-loop') {
-      const bg = this.renderBackdrop(time, level, audio, project, recording, options.customImage);
+      const bg = background ?? this.renderBackdrop(time, level, audio, project, recording, options.customImage);
       const hero = this.renderHeroCanvas(time, level, project);
       renderFrequencyLoop(ctx, w, h, time, level, project, bg, hero);
     } else if (project.template === 'frequency-compare') {
-      const bg = this.renderBackdrop(time, level, audio, project, recording, options.customImage);
+      const bg = background ?? this.renderBackdrop(time, level, audio, project, recording, options.customImage);
       renderFrequencyCompare(ctx, w, h, time, level, project, bg);
     } else if (project.template === 'vortex-affirmation') {
-      const bg = this.renderBackdrop(time, level, audio, project, recording, options.customImage);
+      const bg = background ?? this.renderBackdrop(time, level, audio, project, recording, options.customImage);
       renderVortexAffirmation(ctx, w, h, time, level, project, bg);
     } else if (project.template === 'breath-challenge') {
-      renderBreathChallenge(ctx, w, h, time, level, project);
+      renderBreathChallenge(ctx, w, h, time, level, project, background);
     } else if (project.template === 'breath-timer') {
-      const bg = this.renderBackdrop(time, level, audio, project, recording, options.customImage);
+      const bg = background ?? this.renderBackdrop(time, level, audio, project, recording, options.customImage);
       renderBreathTimer(ctx, w, h, time, level, project, bg);
     } else if (project.template === 'explainer') {
       if (this.parsed.script !== project.script) this.parsed = { script: project.script, scenes: parseExplainerScript(project.script) };
       const scenes = this.parsed.scenes;
-      this.explainerLayer.render(ctx, w, h, time, level, project, scenes, audio?.duration ?? explainerTotal(scenes));
+      this.explainerLayer.render(ctx, w, h, time, level, project, scenes, audio?.duration ?? explainerTotal(scenes), background);
     } else if (recording) {
-      this.sacredLayer.render(ctx, w, h, time, audio, recording, project);
+      this.sacredLayer.render(ctx, w, h, time, audio, recording, project, background);
     }
 
     if (project.template !== 'quantum-code' && project.atmosphere && project.atmosphere !== 'none') {
@@ -193,6 +221,7 @@ export class ShortsRenderer {
   }
 
   dispose() {
+    this.player?.dispose();
     this.sacredLayer.dispose();
     this.backdropStudio?.dispose();
     this.backdropStudio = undefined;

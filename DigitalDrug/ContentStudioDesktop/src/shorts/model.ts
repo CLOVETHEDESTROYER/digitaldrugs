@@ -1,3 +1,4 @@
+import { restoreTimeline, type SceneTimeline } from './sceneTimeline.ts';
 import { restoreVisualDesign, type VisualDesign } from '../core/visualDesign.ts';
 import type { BrandThemeId, SafeZonePlatform } from './brandTheme.ts';
 import { LOOP_MOTIFS, type BreathRhythmId, type LoopMotifId } from './contentCatalog.ts';
@@ -85,6 +86,8 @@ export type BreathVisualId = 'sun-vessel' | 'lungs' | 'orb';
 
 export type ShortProject = {
   visualDesign?: VisualDesign;
+  sceneTimeline?: SceneTimeline;
+  chakraFigure?: 'radiant' | 'spine';
   quantum?: QuantumSettings;
   historicalSource?: 'gateway-55515';
   id: string;
@@ -145,14 +148,15 @@ export const SHORT_PRESETS: ShortProject[] = [
   {
     id: 'bija-7-sounds',
     title: '7 Chakra Bija Sounds',
-    subtitle: 'Resonara-style vertical spine · procedural mandalas, obsidian orbs & Hz readout',
+    subtitle: 'Seven tones with synchronized chakra activations',
+    chakraFigure: 'radiant',
     template: 'frequency-spine',
     theme: 'obsidian',
     fps: 60,
     shape: 'portrait',
     quality: 1080,
     duration: 24,
-    hookText: 'Say these 7 sounds\n*slowly*, with me.',
+    hookText: 'Say these 7 sounds\n*slowly* with me.',
     ctaText: 'Comment "GOLDEN" for the full frequency',
     ctaSubtext: 'Bija Mantras · ZenWave',
     endQuestion: 'Which sound did you feel most?',
@@ -194,7 +198,8 @@ export const SHORT_PRESETS: ShortProject[] = [
   {
     id: 'breath-challenge-60',
     title: '7 Chakra Breath Challenge',
-    subtitle: 'Mind-to-Meditate-style interactive hold · vector silhouette, energy wave & live % HUD',
+    subtitle: 'Seven chakra activations with breath timing and a live counter',
+    chakraFigure: 'radiant',
     template: 'breath-challenge',
     theme: 'cosmic',
     fps: 60,
@@ -1053,6 +1058,8 @@ export function restoreShortProject(input: unknown): ShortProject {
   const base = cloneShortPreset(SHORT_PRESETS[0].id);
   if (!input || typeof input !== 'object') return base;
   const v = input as Record<string, unknown>;
+  base.sceneTimeline = restoreTimeline(v.sceneTimeline);
+  base.chakraFigure = v.chakraFigure === 'radiant' ? 'radiant' : 'spine';
   if (v.visualDesign !== undefined) base.visualDesign = restoreVisualDesign(v.visualDesign);
   if (typeof v.id === 'string' && v.id.length < 80) base.id = v.id;
   if (typeof v.title === 'string' && v.title.length < 120) base.title = v.title;

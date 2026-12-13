@@ -1,3 +1,4 @@
+import { chakraFigureY, drawChakraFigure } from '../../core/chakraFigure';
 import { BRAND_THEMES, drawShortsBrand, drawThemeBackdrop } from '../brandTheme.ts';
 import { breathPhaseAt, SHORT_CHAKRAS, type ShortProject } from '../model.ts';
 import { drawMeditatingSilhouette, drawProceduralChakraMandala, drawStarfield, hexToRgba } from '../proceduralGeometry.ts';
@@ -13,6 +14,7 @@ export function renderBreathChallenge(
   time: number,
   audioLevel: number,
   project: ShortProject,
+  backdrop?: HTMLCanvasElement,
 ) {
   const theme = BRAND_THEMES[project.theme];
   const scale = Math.min(w / 1080, h / 1080);
@@ -21,18 +23,39 @@ export function renderBreathChallenge(
   const activeChakra = SHORT_CHAKRAS[currentIdx];
 
   drawThemeBackdrop(ctx, w, h, theme, hexToRgba(activeChakra.color, 0.16 + audioLevel * 0.2), 0.56);
+  if (backdrop) {
+    ctx.save();
+    ctx.globalAlpha = .42;
+    ctx.drawImage(backdrop, 0, 0);
+    ctx.restore();
+  }
   drawStarfield(ctx, w, h, time, theme, 82);
 
   // Meditating vector silhouette + exact midline chakra coordinates
   const figHeight = h * 0.44;
   const figTop = h * 0.345;
   const cx = w * 0.5;
-  const nodeYs = drawMeditatingSilhouette(ctx, cx, figTop, figHeight, state.holdProgress, activeChakra.color, theme.zenCyan, time);
+  const radiant = project.chakraFigure === 'radiant';
+  const figureScale = figHeight / 845;
+  const local = Math.max(0, state.holdElapsed - currentIdx * state.holdDuration / 7);
+  const transition = Math.min(1, Math.max(0, (local * 7 / state.holdDuration - .8) * 5));
+  const travel = currentIdx < 6 ? transition * transition * (3 - 2 * transition) : 0;
+  const reached = currentIdx + travel;
+  if (radiant) {
+    drawChakraFigure(ctx, cx, figTop, figHeight * 1024 / 1190, {
+      time, motion: .8, index: currentIdx, next: Math.min(6, currentIdx + 1),
+      active: state.phase === 'hold', together: state.phase === 'exhale',
+      travel,
+      toneAge: state.phase === 'hold' ? local : undefined,
+    });
+  }
+  const nodeYs = radiant ? SHORT_CHAKRAS.map((_, i) => figTop + chakraFigureY(i) * figHeight)
+    : drawMeditatingSilhouette(ctx, cx, figTop, figHeight, reached, activeChakra.color, theme.zenCyan, time);
 
   // Inhale expanding breath halo around heart/solar center
   if (state.phase === 'inhale') {
     const ease = 0.5 - 0.5 * Math.cos(state.phaseProgress * Math.PI);
-    const breathR = (55 + ease * 155) * scale;
+    const breathR = (55 + ease * 155) * figureScale;
     ctx.save();
     ctx.strokeStyle = hexToRgba(theme.accent, 0.65);
     ctx.lineWidth = 3 * scale;
@@ -50,68 +73,60 @@ export function renderBreathChallenge(
     ctx.restore();
   }
 
-  // Rising sinusoidal energy ribbon during Hold & Exhale
-  if (state.phase !== 'inhale') {
-    const startY = nodeYs[0];
-    const endY = nodeYs[6];
-    const tipY = startY + (endY - startY) * state.holdProgress;
-    const segments = 90;
-
-    ctx.save();
-    const grad = ctx.createLinearGradient(cx, startY, cx, tipY);
-    grad.addColorStop(0, SHORT_CHAKRAS[0].color);
-    grad.addColorStop(0.5, activeChakra.color);
-    grad.addColorStop(1, '#fff6da');
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = (4.5 + audioLevel * 3) * scale;
-    ctx.shadowColor = activeChakra.color;
-    ctx.shadowBlur = 18 * scale;
-    ctx.beginPath();
-    for (let i = 0; i <= segments; i++) {
-      const p = (i / segments) * state.holdProgress;
-      const y = startY + (endY - startY) * p;
-      const amp = 20 * scale * Math.sin(p * Math.PI);
-      const x = cx + Math.sin(p * 18 - time * 4.5) * amp;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+  if (!radiant) {
+    // A strand passes through each actual anatomical landmark. It only moves to the
+    // next centre at the end of a tone, so its arrival matches the next audio cue.
+    if (reached > 0) {
+      const strand = ctx.createLinearGradient(cx, nodeYs[0], cx, nodeYs[6]);
+      nodeYs.forEach((y, i) => strand.addColorStop((nodeYs[0] - y) / (nodeYs[0] - nodeYs[6]), SHORT_CHAKRAS[i].color));
+      ctx.save();
+      ctx.strokeStyle = strand;
+      ctx.lineWidth = (3 + audioLevel * 3) * figureScale;
+      ctx.shadowColor = activeChakra.color;
+      ctx.shadowBlur = 12 * figureScale;
+      ctx.beginPath();
+      ctx.moveTo(cx, nodeYs[0]);
+      let x = cx, y = nodeYs[0];
+      for (let i = 0; i < reached; i++) {
+        const segment = Math.min(1, reached - i);
+        for (let j = 1; j <= 12; j++) {
+          const p = segment * j / 12;
+          x = cx + 11 * figureScale * Math.sin(Math.PI * p) * Math.sin(time * 2.4 + i * Math.PI);
+          y = nodeYs[i] + (nodeYs[i + 1] - nodeYs[i]) * p;
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      if (travel > 0) {
+        ctx.fillStyle = '#fff9e6';
+        ctx.beginPath();
+        ctx.arc(x, y, 7 * figureScale, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.stroke();
 
-    // Leading white-gold orb at the energy wave tip
-    const tipAmp = 20 * scale * Math.sin(state.holdProgress * Math.PI);
-    const tipX = cx + Math.sin(state.holdProgress * 18 - time * 4.5) * tipAmp;
-    ctx.fillStyle = '#fff9e6';
-    ctx.shadowColor = '#ffe9a8';
-    ctx.shadowBlur = 24 * scale;
-    ctx.beginPath();
-    ctx.arc(tipX, tipY, (9 + audioLevel * 5) * scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // 7 midline chakra mandalas (dim until the energy wave reaches each level)
-  for (let i = 0; i < SHORT_CHAKRAS.length; i++) {
-    const threshold = i / 6;
-    const lit = state.phase !== 'inhale' && state.holdProgress >= threshold * 0.94;
-    const isCurrent = state.phase === 'hold' && i === state.currentIndex;
-    const r = (isCurrent ? 34 : lit ? 24 : 11) * scale;
-    drawProceduralChakraMandala(
-      ctx,
-      cx,
-      nodeYs[i],
-      r,
-      i,
-      SHORT_CHAKRAS[i].color,
-      time * 0.35 + i,
-      isCurrent ? 1.4 : lit ? 0.95 : 0.25,
-      lit ? 0.96 : 0.28,
-    );
-  }
-
-  // Crown halo bloom on Exhale
-  if (state.phase === 'exhale') {
-    const bloom = Math.sin(Math.min(1, state.phaseProgress * 1.4) * Math.PI * 0.5);
-    drawProceduralChakraMandala(ctx, cx, nodeYs[6] - 18 * scale, (68 + audioLevel * 20) * scale * bloom, 6, '#e5ccff', time * 0.25, 1.4, 0.9);
+    SHORT_CHAKRAS.forEach((chakra, i) => {
+      const lit = state.phase !== 'inhale' && i <= currentIdx;
+      const current = state.phase === 'hold' && i === currentIdx;
+      const pulse = current ? Math.sin(Math.min(1, local / 1.4) * Math.PI) : 0;
+      if (current && local < 1.4) {
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(chakra.color, .8 * (1 - local / 1.4) ** 2);
+        ctx.lineWidth = 3 * figureScale;
+        ctx.beginPath();
+        ctx.arc(cx, nodeYs[i], (34 + 100 * local) * figureScale, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const radius = (current ? 34 + 12 * pulse : lit ? 23 : 13) * figureScale;
+      drawProceduralChakraMandala(ctx, cx, nodeYs[i], radius, i, chakra.color, time * .35 + i,
+        current ? 1.4 : lit ? .95 : .25, lit ? .96 : .35);
+    });
+    if (state.phase === 'exhale') {
+      const bloom = Math.sin(Math.min(1, state.phaseProgress * 1.4) * Math.PI * .5);
+      drawProceduralChakraMandala(ctx, cx, nodeYs[6], (67 + audioLevel * 20) * figureScale * bloom, 6, '#e5ccff', time * .25, 1.4, .9);
+    }
   }
 
   // Top Hook

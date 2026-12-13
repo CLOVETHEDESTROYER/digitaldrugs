@@ -134,6 +134,6 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "ZenWave Studio ${RELEASE_TAG#zenwave-studio-v}" --notes "Quick Relax LIVE, Three.js animations, timed crossfades, binaural frequency pop-ups, story imports and app updates. Mac updates install from the app; Windows uses the portable ZIP. AI source generation requires a separately configured local story engine."
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "ZenWave Studio ${RELEASE_TAG#zenwave-studio-v}" --notes "Cinematic Shorts scene timeline with cue-aligned transitions, new Three.js visuals, and Radiant chakra figures for LIVE and Shorts. The Classic Reels figure has a clearer seated pose and synchronized chakra activations. Mac updates install from the app; Windows uses the portable ZIP. AI source generation requires a separately configured local story engine."
           fi
           gh release upload "$RELEASE_TAG" packages/*.zip --clobber

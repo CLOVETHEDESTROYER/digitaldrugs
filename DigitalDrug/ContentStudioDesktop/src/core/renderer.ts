@@ -1,7 +1,8 @@
 import { ImmersiveRenderer } from './ImmersiveRenderer';
+import { CinematicRenderer, type CinematicFrame } from './CinematicRenderer';
 import { CrystalRenderer } from './CrystalRenderer';
 import { immersivePreset } from './immersivePresets';
-import { restoreVisualDesign, type VisualDesign } from './visualDesign';
+import { isCinematic, restoreVisualDesign, type VisualDesign } from './visualDesign';
 import { drawBrand } from './branding';
 import { BrandVisualRenderer } from './BrandVisualRenderer';
 import { captionAt, type Recording, type Settings } from './model';
@@ -15,7 +16,7 @@ export type AudioLevels = { timeByteArray: Uint8Array; timeByteArrayL: Uint8Arra
 class VisualLayer {
   readonly canvas = document.createElement('canvas');
   private gl: WebGL2RenderingContext;
-  private story?: StoryVisualRenderer | BrandVisualRenderer | ImmersiveRenderer | CrystalRenderer;
+  private story?: StoryVisualRenderer | BrandVisualRenderer | ImmersiveRenderer | CrystalRenderer | CinematicRenderer;
   private lastTime?: number;
   private engine?: ReturnType<typeof window.butterchurn.default.createVisualizer>;
 
@@ -26,6 +27,7 @@ class VisualLayer {
     this.gl = gl;
     try {
       if (visual.engine === 'shader') this.story = new ImmersiveRenderer(this.canvas, gl, visual.id, design);
+      else if (isCinematic(visual.id)) this.story = new CinematicRenderer(this.canvas, gl, visual.id, design);
       else if (visual.engine === 'three') this.story = new CrystalRenderer(this.canvas, gl, design);
       else if (visual.collection === 'brand') this.story = new BrandVisualRenderer(this.canvas, gl);
       else if (visual.collection === 'story' || visual.collection === 'sacred') this.story = new StoryVisualRenderer(this.canvas, gl, visual.id);
@@ -35,8 +37,8 @@ class VisualLayer {
       }
     } catch (error) { this.dispose(); throw error; }
   }
-  render(time: number, levels: AudioLevels, delta: number) {
-    this.story?.render(time, levels.timeByteArray);
+  render(time: number, levels: AudioLevels, delta: number, frame?: CinematicFrame) {
+    this.story?.render(time, levels.timeByteArray, frame);
     if (this.engine && !(this.visual.collection === 'immersive' && this.lastTime === time)) {
       this.engine.render({ elapsedTime: delta * (this.visual.collection === 'immersive' ? this.design.speed : 1), audioLevels: levels });
     }
@@ -60,7 +62,7 @@ export class StudioRenderer {
     this.output.width = width; this.output.height = height;
     this.ctx = this.output.getContext('2d', { alpha: false })!;
   }
-  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number; story?: { recording: Recording; time: number } }) {
+  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number; cinematicFrame?: CinematicFrame; story?: { recording: Recording; time: number } }) {
     const offset = audio ? Math.floor(time * audio.rate) : 0;
     let leftPower = 0, rightPower = 0;
     for (let i = 0; i < 1024; i++) {
@@ -88,7 +90,7 @@ export class StudioRenderer {
         layer = new VisualLayer(this.width, this.height, catalog.find(v => v.id === id)!, restoreVisualDesign(this.settings.visualDesign));
         this.layers.set(id, layer);
       }
-      layer.render(visualTime, levels, delta);
+      layer.render(visualTime, levels, delta, presentation?.cinematicFrame);
     }
     const ctx = this.ctx, w = this.width, h = this.height;
     ctx.globalAlpha = 1;

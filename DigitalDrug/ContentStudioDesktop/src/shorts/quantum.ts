@@ -1,3 +1,5 @@
+import { isCinematic, type CinematicId } from '../core/visualDesign.ts';
+import type { AttentionPoint } from '../core/energyBody.ts';
 import type { Cue } from '../core/model.ts';
 import type { NarrationWord } from '../core/storyTimeline.ts';
 import type { ShortProject } from './model.ts';
@@ -16,13 +18,13 @@ export const QUANTUM_PRESETS = [
   { id: 'gateway-55515', title: 'Gateway 55515', digits: '55515', intention: 'Rest your attention on a body area that feels comfortable.', color: '#c4aeff' },
 ] as const;
 export const QUANTUM_DURATIONS = [30, 45, 60] as const;
-export const BODY_FOCUS = ['none', 'head', 'shoulders', 'chest', 'hands', 'feet'] as const;
+export const BODY_FOCUS = ['none', 'head', 'shoulders', 'chest', 'hands', 'feet'] as const satisfies readonly AttentionPoint[];
 
 export type QuantumSettings = {
   presetId: string;
   customDigits: string;
   intention: string;
-  visual: 'ambient' | 'body';
+  visual: 'ambient' | 'body' | CinematicId;
   focus: typeof BODY_FOCUS[number];
   voice: 'off' | 'bundled' | 'recording';
 };
@@ -32,7 +34,7 @@ export function quantumPreset(id: string) {
 }
 
 export function defaultQuantum(presetId = 'calm-code'): QuantumSettings {
-  return { presetId, customDigits: '', intention: quantumPreset(presetId)?.intention ?? 'Choose a simple intention.', visual: 'ambient', focus: 'none', voice: 'off' };
+  return { presetId, customDigits: '', intention: quantumPreset(presetId)?.intention ?? 'Choose a simple intention.', visual: 'cinematic-tidal', focus: 'none', voice: 'off' };
 }
 
 export function validQuantumDigits(value: string) {
@@ -47,7 +49,7 @@ export function restoreQuantum(value: unknown): QuantumSettings {
     ...defaultQuantum(presetId),
     customDigits: typeof item.customDigits === 'string' ? item.customDigits.replace(/[^0-9 ]/g, '').slice(0, 31) : '',
     intention: typeof item.intention === 'string' ? item.intention.slice(0, 120) : defaultQuantum(presetId).intention,
-    visual: item.visual === 'body' ? 'body' : 'ambient',
+    visual: item.visual === 'body' || isCinematic(item.visual) ? item.visual : 'ambient',
     focus: BODY_FOCUS.includes(item.focus!) ? item.focus! : 'none',
     voice: item.voice === 'bundled' || item.voice === 'recording' ? item.voice : 'off',
   };

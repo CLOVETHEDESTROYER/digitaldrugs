@@ -44,7 +44,7 @@ export function convertChakraToQueue(session: LiveSession): LiveSession {
   if (!session.chakraJourney.enabled) return session;
   if (session.blocks.length !== 1 || session.blocks[0].kind !== 'ambient') throw new Error('Save this legacy journey first. Use a single ambient block to convert its full-session chakra settings.');
   const original = session.blocks[0];
-  const journey = { ...chakraProgram(session.chakraJourney.mode ?? 'ambient'), ...session.chakraJourney };
+  const journey = { ...chakraProgram(session.chakraJourney.mode ?? 'ambient'), ...session.chakraJourney, form: session.chakraJourney.form ?? 'classic' };
   const block: ChakraBlock = { ...original, kind: 'chakra', journey, tones: { ...session.chakraCues, sounds: [...session.chakraCues.sounds] } };
   return { ...session, chakraJourney: defaultChakraJourney(), chakraCues: { ...session.chakraCues, enabled: false }, blocks: [block] };
 }

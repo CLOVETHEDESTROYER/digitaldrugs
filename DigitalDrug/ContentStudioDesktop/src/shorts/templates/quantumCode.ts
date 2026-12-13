@@ -31,7 +31,7 @@ function drawBody(ctx: CanvasRenderingContext2D, x: number, y: number, scale: nu
   ctx.restore();
 }
 
-function digitRows(sequence: string) {
+export function digitRows(sequence: string) {
   const groups = sequence.split(' ');
   if (sequence.length <= 12 || groups.length === 1) return [sequence];
   let divider = 1;

@@ -60,12 +60,17 @@ export class ExplainerLayer {
     }
   }
 
-  private drawScene(ctx: CanvasRenderingContext2D, scene: ExplainerScene, local: number, w: number, h: number, time: number, level: number, theme: BrandTheme, hooked: boolean) {
+  private drawScene(ctx: CanvasRenderingContext2D, scene: ExplainerScene, local: number, w: number, h: number, time: number, level: number, theme: BrandTheme, hooked: boolean, backdrop?: HTMLCanvasElement) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.shadowColor = 'transparent';
     ctx.drawImage(backdropCanvas(scene.backdrop, w, h), 0, 0);
+    if (backdrop) {
+      ctx.globalAlpha = .34;
+      ctx.drawImage(backdrop, 0, 0);
+      ctx.globalAlpha = 1;
+    }
     const style = BACKDROP_STYLE[scene.backdrop];
     const s = Math.min(w / 1080, h / 1920);
     const cy = h * 0.46;
@@ -85,7 +90,7 @@ export class ExplainerLayer {
     }
   }
 
-  render(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, level: number, project: ShortProject, scenes: ExplainerScene[], total: number) {
+  render(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, level: number, project: ShortProject, scenes: ExplainerScene[], total: number, backdrop?: HTMLCanvasElement) {
     const theme = BRAND_THEMES[project.theme];
     if (!scenes.length) {
       ctx.fillStyle = '#141312'; ctx.fillRect(0, 0, w, h);
@@ -98,11 +103,11 @@ export class ExplainerLayer {
     const hooked = index === 0 && !!project.hookText.trim();
     if (index > 0 && scene.transition !== 'cut' && local < TRANSITION_SECONDS) {
       const prev = scenes[index - 1];
-      this.drawScene(this.actx, prev, time - prev.start, w, h, time, level, theme, false);
-      this.drawScene(this.bctx, scene, local, w, h, time, level, theme, hooked);
+      this.drawScene(this.actx, prev, time - prev.start, w, h, time, level, theme, false, backdrop);
+      this.drawScene(this.bctx, scene, local, w, h, time, level, theme, hooked, backdrop);
       composite(ctx, this.a, this.b, scene.transition, easeInOutCubic(local / TRANSITION_SECONDS), w, h, theme);
     } else {
-      this.drawScene(ctx, scene, local, w, h, time, level, theme, hooked);
+      this.drawScene(ctx, scene, local, w, h, time, level, theme, hooked, backdrop);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;

@@ -24,7 +24,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.getByRole('button', { name: 'Export MP4', exact: true }).waitFor();
-  assert.equal(await page.getByRole('combobox', { name: 'Visual', exact: true }).locator('option').count(), 35);
+  assert.equal(await page.getByRole('combobox', { name: 'Visual', exact: true }).locator('option').count(), 39);
   await page.evaluate(async code => {
     window.review = new Function(code + '\nreturn ZenWaveReview;')();
     await window.review.loadBrandAssets();

@@ -245,85 +245,141 @@ export function drawObsidianOrb(
   ctx.restore();
 }
 
-/**
- * Draws a crisp vector lotus-pose meditating silhouette with rising internal energy fill.
- */
+// Coordinates in a 640-unit seated pose. The same landmarks drive the light and the mandalas.
+const seatedCenters = [471, 400, 331, 261, 180, 78, 20];
+const posePaths = {
+  head: `M0 35 C-34 35 -45 62 -43 96 Q-54 87 -49 108 Q-46 121 -40 120
+    C-37 135 -13 157 0 157 C13 157 37 135 40 120 Q46 121 49 108 Q54 87 43 96
+    C45 62 34 35 0 35Z`,
+  // Follow each arm down to a palm resting on the knee, then back up the inside of the elbow.
+  upper: `M-26 132 Q-24 165 -39 171 L-96 191 C-131 202 -130 244 -142 284
+    L-162 348 Q-165 357 -177 366 L-250 432 Q-280 441 -283 462 Q-246 476 -218 452
+    C-178 423 -137 399 -120 372 Q-108 353 -94 295
+    C-91 333 -68 364 -81 399 Q-95 428 -110 475 L-95 525 H95 L110 475
+    Q95 428 81 399 C68 364 91 333 94 295 Q108 353 120 372
+    C137 399 178 423 218 452 Q246 476 283 462 Q280 441 250 432 L177 366
+    Q165 357 162 348 L142 284 C130 244 131 202 96 191 L39 171 Q24 165 26 132Z`,
+  legs: `M-85 430 Q-127 433 -191 450 C-244 465 -297 448 -310 497
+    C-326 555 -218 582 -129 593 Q0 615 129 593
+    C218 582 326 555 310 497 C297 448 244 465 191 450 Q127 433 85 430
+    Q0 463 -85 430Z`,
+  shin: `M-257 522 C-210 546 -116 546 -55 527 C12 506 90 490 141 487
+    Q157 486 162 494 C173 504 144 514 115 525 C45 553 -2 593 -99 597
+    Q-191 595 -257 558`,
+  hand: `M220 435 Q233 434 243 422 C248 415 253 399 258 404
+    C270 404 282 422 269 434 L263 439 Q280 437 292 419 Q300 414 296 427
+    Q305 418 303 428 L299 436 Q306 434 302 442
+    Q294 458 274 462 Q250 469 216 453
+    M254 431 Q257 436 264 428 Q271 421 259 412 Q256 424 250 427Z`,
+  features: `M10 108 Q20 114 32 106 M14 214 Q65 201 91 211
+    M104 223 Q86 256 94 295 M135 305 Q126 348 148 357 Q157 368 191 390
+    M90 299 Q68 362 63 379 Q57 408 81 433 M101 449 Q164 446 213 468
+    M255 445 Q281 452 296 427 M268 452 Q286 452 299 436 M118 503 Q146 491 157 495`,
+  face: `M-33 98 Q-23 94 -13 99 M33 98 Q23 94 13 99
+    M-3 112 L-6 124 Q-2 127 3 125 M-10 135 Q0 137 10 135 M-4 139 L4 139`,
+  folds: `M-280 495 C-241 472 -140 471 5 513 M-194 484 Q-117 498 -64 519
+    M-245 536 Q-164 564 -46 537 M-212 555 Q-129 568 -75 552
+    M47 558 Q193 599 273 533 M85 541 Q188 564 245 524 M111 532 Q245 486 292 517`,
+};
+let pose: Record<keyof typeof posePaths, Path2D> | undefined;
+
 export function drawMeditatingSilhouette(
   ctx: CanvasRenderingContext2D,
   cx: number,
   topY: number,
   height: number,
-  fillProgress: number,
+  reached: number,
   activeColor: string,
   zenCyan: string,
   time: number,
 ) {
-  const s = height / 640; // Canonical 640px figure height
-  const baseY = topY + 610 * s;
-
-  const traceBody = () => {
-    ctx.beginPath();
-    // Crown & Head
-    ctx.moveTo(cx, topY + 12 * s);
-    ctx.bezierCurveTo(cx + 42 * s, topY + 12 * s, cx + 48 * s, topY + 62 * s, cx + 38 * s, topY + 95 * s);
-    ctx.bezierCurveTo(cx + 32 * s, topY + 118 * s, cx + 24 * s, topY + 132 * s, cx + 26 * s, topY + 148 * s);
-    // Right shoulder -> arm -> knee
-    ctx.bezierCurveTo(cx + 68 * s, topY + 158 * s, cx + 116 * s, topY + 188 * s, cx + 136 * s, topY + 258 * s);
-    ctx.bezierCurveTo(cx + 152 * s, topY + 318 * s, cx + 178 * s, topY + 386 * s, cx + 224 * s, topY + 462 * s);
-    // Crossed lotus knee & base
-    ctx.bezierCurveTo(cx + 258 * s, topY + 518 * s, cx + 244 * s, topY + 576 * s, cx + 172 * s, topY + 596 * s);
-    ctx.bezierCurveTo(cx + 96 * s, topY + 615 * s, cx + 38 * s, topY + 610 * s, cx, topY + 610 * s);
-    // Mirror left side
-    ctx.bezierCurveTo(cx - 38 * s, topY + 610 * s, cx - 96 * s, topY + 615 * s, cx - 172 * s, topY + 596 * s);
-    ctx.bezierCurveTo(cx - 244 * s, topY + 576 * s, cx - 258 * s, topY + 518 * s, cx - 224 * s, topY + 462 * s);
-    ctx.bezierCurveTo(cx - 178 * s, topY + 386 * s, cx - 152 * s, topY + 318 * s, cx - 136 * s, topY + 258 * s);
-    ctx.bezierCurveTo(cx - 116 * s, topY + 188 * s, cx - 68 * s, topY + 158 * s, cx - 26 * s, topY + 148 * s);
-    ctx.bezierCurveTo(cx - 24 * s, topY + 132 * s, cx - 32 * s, topY + 118 * s, cx - 38 * s, topY + 95 * s);
-    ctx.bezierCurveTo(cx - 48 * s, topY + 62 * s, cx - 42 * s, topY + 12 * s, cx, topY + 12 * s);
-    ctx.closePath();
-  };
-
+  // Keep Path2D creation lazy for the non-browser audio and project tools.
+  const paths = pose ??= Object.fromEntries(
+    Object.entries(posePaths).map(([id, d]) => [id, new Path2D(d)]),
+  ) as Record<keyof typeof posePaths, Path2D>;
+  const s = height / 640;
   ctx.save();
-  // Translucent dark interior fill
-  traceBody();
-  ctx.fillStyle = 'rgba(11, 15, 29, 0.72)';
-  ctx.fill();
+  ctx.translate(cx, topY);
+  ctx.scale(s, s);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const gold = '#ffe1a6';
+  const tau = Math.PI * 2;
+  const breath = Math.sin(time * .86);
+  const aura = ctx.createRadialGradient(0, 238, 52, 0, 238, 305);
+  aura.addColorStop(0, hexToRgba(activeColor, .24));
+  aura.addColorStop(1, hexToRgba(activeColor, 0));
+  ctx.fillStyle = aura;
+  ctx.fillRect(-310, -70, 620, 620);
 
-  // Clipped rising spectral energy inside figure
-  if (fillProgress > 0.01) {
-    ctx.save();
-    traceBody();
-    ctx.clip();
-    const waveY = baseY - (baseY - (topY + 20 * s)) * fillProgress;
-    const innerGlow = ctx.createLinearGradient(0, baseY, 0, waveY - 90 * s);
-    innerGlow.addColorStop(0, hexToRgba(activeColor, 0.34));
-    innerGlow.addColorStop(0.55, hexToRgba(zenCyan, 0.2));
-    innerGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = innerGlow;
-    ctx.fillRect(cx - 270 * s, topY, 540 * s, height);
-    ctx.restore();
-  }
-
-  // Luminous vector outline
-  traceBody();
-  ctx.strokeStyle = hexToRgba('#dbe4ff', 0.42 + 0.25 * fillProgress);
-  ctx.lineWidth = Math.max(1.5, 2.5 * s);
-  ctx.shadowColor = hexToRgba(activeColor, 0.6);
-  ctx.shadowBlur = 12 * s;
-  ctx.stroke();
-
-  // Concentric 3D-tilted golden/cyan coil at root base
-  for (let i = 0; i < 3; i++) {
-    const pulse = 1 + 0.04 * Math.sin(time * 2.1 + i * 1.1);
-    ctx.strokeStyle = hexToRgba(i === 0 ? '#e8c98e' : activeColor, 0.45 - i * 0.11);
-    ctx.lineWidth = (2.2 - i * 0.4) * s;
+  // Halo and ground rings sit behind the figure.
+  ctx.save();
+  ctx.translate(0, 105);
+  ctx.rotate(time * .065);
+  for (const r of [84, 92, 111]) {
+    ctx.setLineDash(r === 92 ? [1, 6] : []);
+    ctx.strokeStyle = hexToRgba(gold, r === 111 ? .28 : .6);
+    ctx.lineWidth = r === 92 ? 2.5 : 1.35;
     ctx.beginPath();
-    ctx.ellipse(cx, topY + 545 * s, (72 + i * 32) * s * pulse, (16 + i * 7) * s * pulse, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, r + breath * 2, 0, tau);
     ctx.stroke();
   }
   ctx.restore();
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = hexToRgba(i ? activeColor : gold, .58 - .16 * i);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 575, 246 + i * 55 + breath * 8, 37 + i * 10, 0, 0, tau);
+    ctx.stroke();
+  }
 
-  // Return exact midline Y anchor coordinates from Root (0) to Crown (6)
-  const ratios = [0.835, 0.725, 0.615, 0.495, 0.365, 0.195, 0.075];
-  return ratios.map(r => topY + r * height);
+  const wash = ctx.createLinearGradient(0, 30, 0, 605);
+  wash.addColorStop(0, '#243049');
+  wash.addColorStop(.45, '#091323');
+  wash.addColorStop(1, '#12172d');
+  const index = Math.floor(reached);
+  const waveY = seatedCenters[index] + (seatedCenters[Math.min(6, index + 1)] - seatedCenters[index]) * (reached - index);
+  const energy = ctx.createLinearGradient(0, waveY - 55, 0, 615);
+  energy.addColorStop(0, 'transparent');
+  energy.addColorStop(.22, hexToRgba(activeColor, .32));
+  energy.addColorStop(.85, hexToRgba(zenCyan, .12));
+  energy.addColorStop(1, 'transparent');
+  function paint(path: Path2D) {
+    ctx.fillStyle = wash;
+    ctx.fill(path, 'evenodd');
+    if (reached > 0) {
+      ctx.fillStyle = energy;
+      ctx.fill(path, 'evenodd');
+    }
+    ctx.save();
+    ctx.clip(path, 'evenodd');
+    ctx.shadowBlur = 18 * s;
+    ctx.shadowColor = activeColor;
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = hexToRgba(activeColor, .28);
+    ctx.stroke(path);
+    ctx.restore();
+    ctx.strokeStyle = hexToRgba(gold, .85);
+    ctx.lineWidth = 2.5;
+    ctx.stroke(path);
+  }
+  paint(paths.upper);
+  paint(paths.head);
+  paint(paths.legs);
+  paint(paths.shin);
+  for (const side of [1, -1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    paint(paths.hand);
+    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = hexToRgba(gold, .72);
+    ctx.stroke(paths.features);
+    ctx.restore();
+  }
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = hexToRgba(gold, .58);
+  ctx.stroke(paths.folds);
+  ctx.strokeStyle = hexToRgba(gold, .4);
+  ctx.stroke(paths.face);
+  ctx.restore();
+  return seatedCenters.map(y => topY + y * s);
 }

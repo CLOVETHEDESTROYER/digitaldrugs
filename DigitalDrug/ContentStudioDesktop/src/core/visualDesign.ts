@@ -33,6 +33,20 @@ export const IMMERSIVE_VISUALS = [
   { id: 'immersive-silk', title: 'Silk Galaxy', engine: 'shader', scene: 6, colors: ['#4fc8d3', '#b968d9', '#fbd1a2'] },
   { id: 'immersive-garden', title: 'Resonance Garden', engine: 'butterchurn', scene: 7, colors: ['#70deab', '#9275e1', '#ffe2ad'] },
 ] as const;
+export const CINEMATIC_VISUALS = [
+  { id: 'cinematic-solar', title: 'Solar Halo', colors: ['#ffad51', '#fa5529', '#fff1be'] },
+  { id: 'cinematic-tidal', title: 'Tidal Light', colors: ['#40f6df', '#2676fc', '#cafff8'] },
+  { id: 'cinematic-lotus', title: 'Lotus Bloom', colors: ['#fc8fdf', '#8643ff', '#ffe2fa'] },
+  { id: 'cinematic-body', title: 'Energy Body', colors: ['#61ebff', '#7360ff', '#ffe0a1'] },
+] as const;
+export type CinematicId = typeof CINEMATIC_VISUALS[number]['id'];
+export function isCinematic(id: unknown): id is CinematicId {
+  return CINEMATIC_VISUALS.some(scene => scene.id === id);
+}
+
 export function visualColors(id: string, design: VisualDesign): readonly string[] {
-  return (design.palette === 'original' ? IMMERSIVE_VISUALS.find(v => v.id === id)?.colors : VISUAL_PALETTES.find(p => p.id === design.palette)?.colors) ?? VISUAL_PALETTES[0].colors;
+  const colors = design.palette === 'original'
+    ? CINEMATIC_VISUALS.find(v => v.id === id)?.colors ?? IMMERSIVE_VISUALS.find(v => v.id === id)?.colors
+    : VISUAL_PALETTES.find(p => p.id === design.palette)?.colors;
+  return colors ?? VISUAL_PALETTES[0].colors;
 }

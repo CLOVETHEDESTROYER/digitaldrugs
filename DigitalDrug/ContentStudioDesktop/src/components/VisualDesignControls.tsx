@@ -5,7 +5,7 @@ export function VisualDesignControls({ value, disabled = false, onChange }: { va
   const id = useId(), design = restoreVisualDesign(value);
   const update = (change: Partial<VisualDesign>) => onChange(restoreVisualDesign({ ...design, ...change }));
   return <fieldset disabled={disabled} className="visual-design"><legend>Immersive journey controls</legend>
-    <p className="live-note">Applies to the eight Immersive journeys. Motion responds to background audio only.</p>
+    <p className="live-note">For Immersive journeys and Cinematic light. Sound response follows background audio.</p>
     <label className="live-field">Scene palette<select aria-label="Scene palette" value={design.palette} onChange={e => update({ palette: e.target.value })}>{VISUAL_PALETTES.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
     {([['speed', 'Flow speed'], ['depth', 'Scene depth'], ['movement', 'Movement intensity'], ['response', 'Sound response']] as const).map(([key, title]) => <div key={key}>
       <label className="range-label" htmlFor={`${id}-${key}`}>{title}<span>{Math.round(design[key] * 100)}%</span></label>
