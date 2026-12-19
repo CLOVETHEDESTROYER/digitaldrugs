@@ -43,7 +43,11 @@ struct AudioEnvelope {
         var previous = AudioSignal()
         var real = [Float](repeating: 0, count: size)
         var imaginary = real
-        let window = (0..<Int(hop)).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(max(1, hop - 1)))) }
+        let windowLength = Double(max(1, Int(hop) - 1))
+        let window = (0..<Int(hop)).map { index -> Float in
+            let phase = 2 * Double.pi * Double(index) / windowLength
+            return Float(0.5 - 0.5 * cos(phase))
+        }
         let windowSum = max(1, window.reduce(0, +))
         let channelCount = Int(format.channelCount)
         func normalized(_ amplitude: Float) -> Float {

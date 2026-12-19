@@ -62,8 +62,8 @@ enum StudioLauncher {
             MainActor.assumeIsolated { VisualLabReview.run() }; return
         }
         if CommandLine.arguments.contains("--visual-lab") {
-            NSApplication.shared.setActivationPolicy(.regular)
-            VisualLabPreviewApp.main(); return
+            launch(VisualLabPreviewApp.main)
+            return
         }
         if let index = CommandLine.arguments.firstIndex(of: "--verify-update-package"), CommandLine.arguments.indices.contains(index + 1) {
             do {
@@ -116,9 +116,16 @@ enum StudioLauncher {
             }
             semaphore.wait()
         } else {
-            NSApplication.shared.setActivationPolicy(.regular)
-            StudioApp.main()
+            launch(StudioApp.main)
         }
+    }
+
+    /// The studio views use a dark color scheme. On a Mac set to Light appearance,
+    /// AppKit otherwise keeps the light button face while SwiftUI draws light labels.
+    private static func launch(_ start: () -> Void) {
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        start()
     }
 }
 
