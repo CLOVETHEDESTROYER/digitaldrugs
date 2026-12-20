@@ -33,7 +33,10 @@ try {
   legacy.settings = { ...legacy.settings, beat: 'off', nature: '', natureLevel: 0, branding: false };
   const file = path.join(folder, 'legacy.json'); await writeFile(file, JSON.stringify(legacy)); await pick(file);
   await page.getByRole('button', { name: 'Open session', exact: true }).click();
+  // The native file dialog and session import complete asynchronously on Windows.
+  await page.getByText('Session loaded. Prepare it to update the output.', { exact: true }).waitFor();
   await page.getByRole('button', { name: '+ Story', exact: true }).click();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('zenwave.live.v1'))?.blocks.at(-1)?.kind === 'story');
   let draft = await page.evaluate(() => JSON.parse(localStorage.getItem('zenwave.live.v1')));
   assert.equal(draft.chakraJourney.enabled, false); assert.equal(draft.blocks[0].kind, 'chakra'); assert.equal(draft.narration, true);
   await page.locator('.queue-select').first().click();
