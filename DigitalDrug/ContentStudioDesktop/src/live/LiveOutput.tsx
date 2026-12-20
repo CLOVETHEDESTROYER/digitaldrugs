@@ -14,9 +14,15 @@ export default function LiveOutput() {
     let runtime: LiveRuntime | undefined, generation = 0, disposed = false;
     let state: LiveState = { ...CLOSED_STATE };
     const preview = document.createElement('canvas'); preview.width = 300; preview.height = 534;
+    // Canvas readback and JPEG encoding share the render thread. Bound the
+    // monitor refresh cost independently of the audio scheduler and IPC.
+    let lastPreview = -Infinity;
     const publish = (next: LiveState) => {
       state = next; bridge.publish(next);
+      const now = performance.now();
+      if (next.status === 'playing' && now - lastPreview < ((next.renderScale ?? 1) < 1 ? 400 : 200)) return;
       if (canvas.current && !['closed', 'preparing', 'error'].includes(next.status)) {
+        lastPreview = now;
         preview.getContext('2d')!.drawImage(canvas.current, 0, 0, preview.width, preview.height);
         bridge.preview(preview.toDataURL('image/jpeg', .60));
       }

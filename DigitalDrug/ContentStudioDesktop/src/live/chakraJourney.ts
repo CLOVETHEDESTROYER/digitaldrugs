@@ -1,6 +1,7 @@
+import { isEnvironment, type EnvironmentId } from '../core/visualDesign.ts';
 import { CHAKRAS } from './soundPlan.ts';
 
-export type ChakraJourney = { form?: 'radiant' | 'classic'; enabled: boolean; direction: 'up' | 'down' | 'up-down'; captions: boolean; mode?: 'guided' | 'focus' | 'ambient'; focus?: string; repeat?: number; voice?: boolean; sustain?: number; entryDelay?: number; openingTone?: boolean; background?: 'wormhole' | 'still'; motion?: number };
+export type ChakraJourney = { form?: 'radiant' | 'classic'; enabled: boolean; direction: 'up' | 'down' | 'up-down'; captions: boolean; mode?: 'guided' | 'focus' | 'ambient'; focus?: string; repeat?: number; voice?: boolean; sustain?: number; entryDelay?: number; openingTone?: boolean; background?: 'wormhole' | 'still' | EnvironmentId; motion?: number };
 export const defaultChakraJourney = (): ChakraJourney => ({ enabled: false, direction: 'up-down', captions: true });
 export const chakraProgram = (mode: 'guided' | 'focus' | 'ambient' = 'guided'): ChakraJourney => ({ form: 'radiant', enabled: true, direction: 'up', captions: true, mode, focus: 'root', repeat: 60, voice: true, sustain: 45, entryDelay: 2, openingTone: true, background: 'wormhole', motion: .65 });
 export const CHAKRA_COLORS = ['#f36069', '#ff9c51', '#ffe078', '#89e4a8', '#65d5ef', '#aaa0ff', '#e2b6ff'];
@@ -29,7 +30,7 @@ export function parseChakraJourney(input: unknown): ChakraJourney {
     extra.openingTone = value.openingTone;
   }
   if (value.background !== undefined) {
-    if (!['wormhole', 'still'].includes(String(value.background))) throw new Error('Choose a chakra background.');
+    if (!isEnvironment(value.background) && !['wormhole', 'still'].includes(String(value.background))) throw new Error('Choose a chakra background.');
     extra.background = value.background as ChakraJourney['background'];
   }
   return { enabled: value.enabled, direction: value.direction as ChakraJourney['direction'], captions: value.captions, ...extra };

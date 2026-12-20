@@ -30,10 +30,10 @@ try {
   const page = await app.firstWindow(); watch(page);
   await page.getByRole('button', { name: 'Export MP4', exact: true }).waitFor();
   const catalog = await page.evaluate(() => window.ZenWavePresets.map(({ id, title, collection }) => ({ id, title, collection })));
-  assert.equal(catalog.length, 39); assert.equal(new Set(catalog.map(v => v.id)).size, 39);
+  assert.equal(catalog.length, 42); assert.equal(new Set(catalog.map(v => v.id)).size, 42);
   const added = catalog.filter(v => v.collection === 'sacred' || v.collection === 'showcase' || v.collection === 'brand' || v.collection === 'immersive');
   assert.equal(added.length, 23);
-  assert.equal(await page.getByRole('combobox', { name: 'Visual', exact: true }).locator('option').count(), 39);
+  assert.equal(await page.getByRole('combobox', { name: 'Visual', exact: true }).locator('option').count(), 42);
   await page.getByRole('button', { name: 'Live sessions', exact: true }).click();
   await page.getByRole('button', { name: 'Use sacred geometry playlist', exact: true }).click();
   const draft = await page.evaluate(() => JSON.parse(localStorage.getItem('zenwave.live.v1')));
@@ -104,5 +104,5 @@ try {
   await page.screenshot({ path: path.join(output, 'sacred-live-narrow.png'), fullPage: true });
   assert.deepEqual(errors, []);
   await writeFile(path.join(output, 'visuals-result.json'), JSON.stringify(results, null, 2));
-  console.log('39 catalog visuals, 23 extended LIVE effects including the 3D brand model, sacred playlist/save, mixed-engine rotation, pause/resume and narrow layout pass without renderer errors. ' + output);
+  console.log('42 catalog visuals, 23 extended LIVE effects including the 3D brand model, sacred playlist/save, mixed-engine rotation, pause/resume and narrow layout pass without renderer errors. ' + output);
 } finally { await app.close(); }

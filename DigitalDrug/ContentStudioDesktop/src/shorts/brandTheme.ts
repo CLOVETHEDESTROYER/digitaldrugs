@@ -152,14 +152,29 @@ export function drawShortsBrand(
   ctx.restore();
 }
 
-export function drawSafeZoneGuides(ctx: CanvasRenderingContext2D, w: number, h: number, platform: SafeZonePlatform) {
-  if (platform === 'off') return;
-  const scale = Math.min(w / 1080, h / 1080);
+function safeInsets(platform: SafeZonePlatform) {
   const top = platform === 'tiktok' ? 0.11 : platform === 'shorts' ? 0.12 : 0.13;
   const bottom = platform === 'tiktok' ? 0.22 : platform === 'shorts' ? 0.21 : 0.23;
   const right = platform === 'tiktok' ? 0.14 : 0.13;
   const left = 0.055;
 
+  return { top, bottom, right, left };
+}
+
+// Chakra artwork occupies the middle 92% vertically. Keep circles round
+// and leave the full-bleed backdrop untouched.
+export function frameChakra(ctx: CanvasRenderingContext2D, w: number, h: number, platform: SafeZonePlatform) {
+  if (platform === 'off' || w >= h) return;
+  const { top, bottom, right, left } = safeInsets(platform);
+  const scale = Math.min(1 - left - right, (1 - top - bottom) / .92);
+  ctx.translate(w * (1 + left - right - scale) / 2, h * (1 + top - bottom - scale) / 2);
+  ctx.scale(scale, scale);
+}
+
+export function drawSafeZoneGuides(ctx: CanvasRenderingContext2D, w: number, h: number, platform: SafeZonePlatform) {
+  if (platform === 'off') return;
+  const scale = Math.min(w / 1080, h / 1080);
+  const { top, bottom, right, left } = safeInsets(platform);
   ctx.save();
   // Shade UI occlusion zones lightly so creator sees where platform buttons/captions sit.
   ctx.fillStyle = 'rgba(255, 110, 90, 0.12)';

@@ -4,7 +4,7 @@ import {
   ShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { ATTENTION_POINTS, energyBodyGeometry, type AttentionPoint } from './energyBody';
-import { visualColors, type CinematicId, type VisualDesign } from './visualDesign';
+import { visualColors, type CinematicId, type EnvironmentId, type VisualDesign } from './visualDesign';
 import vertexShader from './cinematic.glsl?raw';
 import finishShader from './cinematicFinish.glsl?raw';
 
@@ -81,7 +81,7 @@ export class CinematicRenderer {
   };
 
   constructor(private canvas: HTMLCanvasElement, context: WebGL2RenderingContext,
-    private id: CinematicId, private design: VisualDesign) {
+    private id: Exclude<CinematicId, EnvironmentId>, private design: VisualDesign) {
     const { width, height } = canvas;
     this.renderer = new WebGLRenderer({ canvas, context });
     this.renderer.setSize(width, height, false);

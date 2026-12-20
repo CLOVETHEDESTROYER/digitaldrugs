@@ -1,7 +1,7 @@
 import { BEATS, type Settings } from './model.ts';
 
 export type PCM = { channels: Float32Array[]; rate: number };
-export function mixPCM(voice: PCM, nature: PCM | null, settings: Settings, duration: number) {
+export function mixPCM(voice: PCM, nature: PCM | null, settings: Settings, duration: number, voiceGain = 1) {
   const size = Math.ceil(duration * voice.rate);
   const background = [new Float32Array(size), new Float32Array(size)];
   const full = [new Float32Array(size), new Float32Array(size)];
@@ -29,7 +29,7 @@ export function mixPCM(voice: PCM, nature: PCM | null, settings: Settings, durat
       }
       const bed = (Math.sin(2 * Math.PI * frequencies[channel] * time) * beatGain + natureSample * natureGain) * backgroundScale * fade;
       background[channel][i] = bed;
-      full[channel][i] = (narration[i] ?? 0) * 0.70 + bed;
+      full[channel][i] = (narration[i] ?? 0) * 0.70 * voiceGain + bed;
     }
   }
   return { full, background, rate: voice.rate, duration };

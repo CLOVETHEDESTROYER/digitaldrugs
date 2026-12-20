@@ -1,8 +1,10 @@
+import { blendVisuals, transitionColors, type LivePresentation } from './liveTransition';
+import { EnvironmentRenderer } from './EnvironmentRenderer';
 import { ImmersiveRenderer } from './ImmersiveRenderer';
 import { CinematicRenderer, type CinematicFrame } from './CinematicRenderer';
 import { CrystalRenderer } from './CrystalRenderer';
 import { immersivePreset } from './immersivePresets';
-import { isCinematic, restoreVisualDesign, type VisualDesign } from './visualDesign';
+import { isEnvironment, isCinematic, restoreVisualDesign, type VisualDesign } from './visualDesign';
 import { drawBrand } from './branding';
 import { BrandVisualRenderer } from './BrandVisualRenderer';
 import { captionAt, type Recording, type Settings } from './model';
@@ -16,19 +18,22 @@ export type AudioLevels = { timeByteArray: Uint8Array; timeByteArrayL: Uint8Arra
 class VisualLayer {
   readonly canvas = document.createElement('canvas');
   private gl: WebGL2RenderingContext;
-  private story?: StoryVisualRenderer | BrandVisualRenderer | ImmersiveRenderer | CrystalRenderer | CinematicRenderer;
+  private story?: StoryVisualRenderer | BrandVisualRenderer | ImmersiveRenderer | CrystalRenderer | CinematicRenderer | EnvironmentRenderer;
   private lastTime?: number;
   private engine?: ReturnType<typeof window.butterchurn.default.createVisualizer>;
 
   constructor(width: number, height: number, private visual: VisualPreset, private design: VisualDesign) {
     this.canvas.width = width; this.canvas.height = height;
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: visual.collection === 'brand' || visual.engine === 'three' });
+    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: visual.collection === 'brand' || (visual.engine === 'three' && !isEnvironment(visual.id)) });
     if (!gl) throw new Error('WebGL 2 is unavailable. Update your graphics driver and try again.');
     this.gl = gl;
     try {
       if (visual.engine === 'shader') this.story = new ImmersiveRenderer(this.canvas, gl, visual.id, design);
-      else if (isCinematic(visual.id)) this.story = new CinematicRenderer(this.canvas, gl, visual.id, design);
-      else if (visual.engine === 'three') this.story = new CrystalRenderer(this.canvas, gl, design);
+      else if (isCinematic(visual.id)) {
+        this.story = isEnvironment(visual.id)
+          ? new EnvironmentRenderer(this.canvas, gl, visual.id, design)
+          : new CinematicRenderer(this.canvas, gl, visual.id, design);
+      } else if (visual.engine === 'three') this.story = new CrystalRenderer(this.canvas, gl, design);
       else if (visual.collection === 'brand') this.story = new BrandVisualRenderer(this.canvas, gl);
       else if (visual.collection === 'story' || visual.collection === 'sacred') this.story = new StoryVisualRenderer(this.canvas, gl, visual.id);
       else {
@@ -58,11 +63,14 @@ export class StudioRenderer {
   private left = new Uint8Array(1024);
   private right = new Uint8Array(1024);
   private lastVisualTime?: number;
+  private renderScale = 1;
+  rotating = false;
+  rotationStatus?: string;
   constructor(private width: number, private height: number, private recording: Recording, private settings: Settings) {
     this.output.width = width; this.output.height = height;
     this.ctx = this.output.getContext('2d', { alpha: false })!;
   }
-  render(time: number, audio: PreparedAudio | null, presentation?: { drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number; cinematicFrame?: CinematicFrame; story?: { recording: Recording; time: number } }) {
+  render(time: number, audio: PreparedAudio | null, presentation?: { live?: LivePresentation; drawText?: boolean; delta?: number; levels?: AudioLevels; visualTime?: number; cinematicFrame?: CinematicFrame; story?: { recording: Recording; time: number } }) {
     const offset = audio ? Math.floor(time * audio.rate) : 0;
     let leftPower = 0, rightPower = 0;
     for (let i = 0; i < 1024; i++) {
@@ -79,6 +87,19 @@ export class StudioRenderer {
     this.lastVisualTime = visualTime;
     const catalog = window.ZenWavePresets;
     const transition = visualRotationAt(visualTime, this.settings.visual, this.settings.rotation, catalog.map(v => v.id));
+    const live = presentation?.live;
+    this.rotating = transition.from !== transition.to;
+    if (live) {
+      const title = (id: string) => catalog.find(v => v.id === id)?.title ?? id;
+      this.rotationStatus = this.rotating
+        ? title(transition.from) + ' → ' + title(transition.to) + ' · ' + Math.round(100 * transition.blend) + '%'
+        : title(transition.from);
+      if (live.scale !== this.renderScale) {
+        this.renderScale = live.scale;
+        for (const layer of this.layers.values()) layer.dispose();
+        this.layers.clear();
+      }
+    }
     const required = new Set([transition.from, transition.to, ...(transition.warm ? [transition.warm] : [])]);
     // Keep at most two GPU engines alive, including an upcoming scene's warm-up.
     for (const [id, layer] of this.layers) {
@@ -86,19 +107,32 @@ export class StudioRenderer {
     }
     for (const id of required) {
       let layer = this.layers.get(id);
+      // These shaders derive every pixel from the clock. Compile once during
+      // warm-up and resume drawing when the dissolve actually starts.
+      if (layer && id === transition.warm && isEnvironment(id)) continue;
       if (!layer) {
-        layer = new VisualLayer(this.width, this.height, catalog.find(v => v.id === id)!, restoreVisualDesign(this.settings.visualDesign));
+        const design = restoreVisualDesign(this.settings.visualDesign);
+        if (this.renderScale < 1) design.detail = 'light';
+        layer = new VisualLayer(Math.round(this.width * this.renderScale), Math.round(this.height * this.renderScale),
+          catalog.find(v => v.id === id)!, design);
         this.layers.set(id, layer);
       }
       layer.render(visualTime, levels, delta, presentation?.cinematicFrame);
     }
     const ctx = this.ctx, w = this.width, h = this.height;
     ctx.globalAlpha = 1;
-    ctx.drawImage(this.layers.get(transition.from)!.canvas, 0, 0);
-    if (transition.from !== transition.to) {
-      ctx.globalAlpha = transition.blend;
-      ctx.drawImage(this.layers.get(transition.to)!.canvas, 0, 0);
-      ctx.globalAlpha = 1;
+    const from = this.layers.get(transition.from)!.canvas;
+    const to = this.layers.get(transition.to)!.canvas;
+    if (this.rotating && live?.flow) {
+      blendVisuals(ctx, from, to, transition.blend, live.energy,
+        ...transitionColors(transition.from, transition.to, restoreVisualDesign(this.settings.visualDesign)));
+    } else {
+      ctx.drawImage(from, 0, 0, w, h);
+      if (this.rotating) {
+        ctx.globalAlpha = transition.blend;
+        ctx.drawImage(to, 0, 0, w, h);
+        ctx.globalAlpha = 1;
+      }
     }
     drawStoryLayers(ctx, presentation?.story?.recording ?? this.recording, presentation?.story?.time ?? time, this.settings.storyScenes !== false);
     if (presentation?.drawText === false) return this.output;

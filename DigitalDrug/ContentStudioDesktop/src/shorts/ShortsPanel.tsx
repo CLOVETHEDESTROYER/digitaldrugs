@@ -1,7 +1,7 @@
+import { CINEMATIC_VISUALS, ENVIRONMENTS, restoreVisualDesign } from '../core/visualDesign';
 import { loadChakraFigure } from '../core/chakraFigure';
 import { retimeChakraScenes } from './sceneCues';
 import { SceneInspector, SceneTrack, useSceneEditor } from './SceneTimelineEditor';
-import { CINEMATIC_VISUALS } from '../core/visualDesign';
 import { VisualDesignControls } from '../components/VisualDesignControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
@@ -47,11 +47,18 @@ function usesRadiantFigure(project: ShortProject) {
   return project.chakraFigure === 'radiant' && (project.template === 'frequency-spine' || project.template === 'breath-challenge');
 }
 
+function optimizedPreset(preset: ShortProject): ShortProject {
+  if (!window.studio?.intelMac) return preset;
+  return { ...preset, fps: 30, visualDesign: { ...restoreVisualDesign(preset.visualDesign), detail: 'light' } };
+}
+
 function initialShortProject(): ShortProject {
   try {
-    return restoreShortProject(JSON.parse(localStorage.getItem('zenwave.shorts.v1') ?? 'null'));
+    const saved = localStorage.getItem('zenwave.shorts.v1');
+    if (saved) return restoreShortProject(JSON.parse(saved));
+    return optimizedPreset(cloneShortPreset(SHORT_PRESETS[0].id));
   } catch {
-    return cloneShortPreset(SHORT_PRESETS[0].id);
+    return optimizedPreset(cloneShortPreset(SHORT_PRESETS[0].id));
   }
 }
 
@@ -128,7 +135,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   const [customImageUrl, setCustomImageUrl] = useState('');
   const [drafts, setDrafts] = useState<SavedShortDraft[]>(loadSavedDrafts);
   const [queue, setQueue] = useState<RenderQueueItem[]>([]);
-  const [encoder, setEncoder] = useState<'cpu' | 'gpu'>('cpu');
+  const [encoder, setEncoder] = useState<'cpu' | 'gpu'>(window.studio?.intelMac ? 'gpu' : 'cpu');
   const customImageRef = useRef<HTMLImageElement | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -213,7 +220,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const [w, h] = dimensions(project.shape, 540);
+    const [w, h] = dimensions(project.shape, window.studio?.intelMac ? 360 : 540);
     canvas.width = w;
     canvas.height = h;
     rendererRef.current?.dispose();
@@ -294,6 +301,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     project.natureLevel,
     project.chakraToneLevel,
     project.useChakraStems,
+    project.autoLevel !== false,
     project.inhaleSeconds,
     project.exhaleSeconds,
     project.customToneHz,
@@ -619,7 +627,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
   function openQuantumPreset(kind: 'practice' | 'historical') {
     const preset = quantumShortPreset(kind);
-    setProject({ ...preset, id: preset.id + '-' + crypto.randomUUID() });
+    setProject({ ...optimizedPreset(preset), id: preset.id + '-' + crypto.randomUUID() });
     setExported(false);
     setStatus('Ready to create');
   }
@@ -753,11 +761,11 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 type="button"
                 className={`recording shorts-preset${project.id === preset.id ? ' selected' : ''}`}
                 disabled={exporting}
-                onClick={() => setProject(cloneShortPreset(preset.id))}
+                onClick={() => setProject(optimizedPreset(cloneShortPreset(preset.id)))}
               >
                 <div>
                   <strong>{preset.title}</strong>
-                  <small>{preset.duration}s · {preset.fps} fps</small>
+                  <small>{preset.duration}s · {optimizedPreset(preset).fps} fps</small>
                 </div>
               </button>
             ))}
@@ -1003,6 +1011,13 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
 
         {/* Right column: Brand Kit, Visuals, Audio & Export */}
         <aside className="inspector" aria-label="Shorts brand and export settings">
+          <section>
+            <label className="check"><input type="checkbox" disabled={exporting} checked={project.autoLevel !== false}
+              onChange={e => update('autoLevel', e.target.checked)} />Balance voice and output</label>
+            {audio && !loadingAudio && <p className="credit">{Number.isFinite(audio.levels.lufs)
+              ? audio.levels.lufs.toFixed(1) + ' LUFS · ' + audio.levels.peakDb.toFixed(1) + ' dBFS sample peak'
+              : 'No measurable loudness'}</p>}
+          </section>
           <SceneInspector editor={sceneEditor} />
           <VisualDesignControls value={project.visualDesign} disabled={exporting} onChange={value => update('visualDesign', value)} />
           <fieldset disabled={exporting}>
@@ -1281,12 +1296,20 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
               )}
 
               {(project.template === 'frequency-spine' || project.template === 'breath-challenge') && (
+                <>
+                {!timelineActive && <label className="live-field">Chakra background
+                  <select aria-label="Chakra background" value={project.backdropVisual} onChange={e => update('backdropVisual', e.target.value)}>
+                    <option value="">Original star field</option>
+                    {ENVIRONMENTS.map(v => <option key={v.id} value={v.id}>{v.title}</option>)}
+                  </select>
+                </label>}
                 <label className="live-field">Chakra figure
                   <select value={project.chakraFigure ?? 'spine'} onChange={e => update('chakraFigure', e.target.value as ShortProject['chakraFigure'])}>
-                    <option value="radiant">Radiant · unfolding lotuses</option>
+                    <option value="radiant">Radiant · flowing light and lotuses</option>
                     <option value="spine">{project.template === 'frequency-spine' ? 'Classic · mandala spine' : 'Classic · silhouette'}</option>
                   </select>
                 </label>
+                </>
               )}
               {project.template === 'frequency-spine' && (
                 <>
@@ -1450,6 +1473,8 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 <option value="shorts">Safe zone: YouTube Shorts</option>
                 <option value="reels">Safe zone: Instagram Reels</option>
               </select>
+              {project.shape === 'portrait' && (project.template === 'frequency-spine' || project.template === 'breath-challenge') &&
+                <small>Platform selection also fits chakra artwork and captions in the export. Guides appear only in preview.</small>}
               <select
                 aria-label="Video shape"
                 value={project.shape}
@@ -1481,8 +1506,9 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 onChange={e => setEncoder(e.target.value as 'cpu' | 'gpu')}
               >
                 <option value="cpu">Encoder: CPU (Universal libx264)</option>
-                <option value="gpu">Encoder: GPU NVENC (Faster, auto-fallback)</option>
+                <option value="gpu">Auto · {window.studio?.platform === 'darwin' ? 'VideoToolbox' : 'NVENC'} or CPU</option>
               </select>
+              {window.studio?.intelMac && <p className="credit">Intel Mac · 360p preview. New presets use 30 fps and Light detail.</p>}
               <div className="shorts-batch-tools">
                 <button type="button" disabled={exporting} onClick={addCurrentToQueue}>
                   + Add to queue

@@ -3,7 +3,7 @@ import { compileQuantum, defaultQuantum } from './quantum.ts';
 import { ScenePlayer } from './ScenePlayer';
 import { newShot } from './sceneTimeline';
 import { quantumLayout, drawQuantumOverlay } from './templates/cinematicQuantum';
-import { isCinematic } from '../core/visualDesign';
+import { isCinematic, isEnvironment } from '../core/visualDesign';
 import { renderQuantumCode } from './templates/quantumCode.ts';
 import type { Recording, Settings } from '../core/model.ts';
 import { StudioRenderer } from '../core/renderer.ts';
@@ -165,6 +165,13 @@ export class ShortsRenderer {
     const layout = practice && timeline && scenes ? quantumLayout(w, h, time, project, practice, timeline,
       scenes.shots.some(s => s.visual === 'cinematic-body') ? 'cinematic-body' : scenes.shots[0].visual) : null;
     let background: HTMLCanvasElement | undefined;
+    if (!scenes && (project.template === 'frequency-spine' || project.template === 'breath-challenge')) {
+      if (isEnvironment(project.backdropVisual)) background = this.renderBackdrop(time, level, audio, project, recording) ?? undefined;
+      else if (this.backdropStudio) {
+        this.backdropStudio.dispose();
+        this.backdropStudio = undefined;
+      }
+    }
     if (scenes) {
       if (this.backdropStudio) {
         this.backdropStudio.dispose();
@@ -179,7 +186,7 @@ export class ShortsRenderer {
     if (practice && timeline) {
       if (background && layout) {
         ctx.drawImage(background, 0, 0);
-        drawQuantumOverlay(ctx, w, h, project, practice, timeline, layout, !!project.sceneTimeline?.enabled);
+        drawQuantumOverlay(ctx, w, h, project, practice, timeline, layout, !!project.sceneTimeline?.enabled || isEnvironment(practice.visual));
       } else {
         const backdrop = practice.visual === 'ambient' ? this.renderBackdrop(time, level, audio, project, recording) : null;
         renderQuantumCode(ctx, w, h, time, project, timeline, backdrop);

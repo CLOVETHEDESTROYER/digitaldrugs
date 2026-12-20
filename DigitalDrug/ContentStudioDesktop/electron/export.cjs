@@ -1,4 +1,4 @@
-const { spawn, spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -7,19 +7,20 @@ const { version } = require('../package.json');
 const { validateTiming } = require('./story-timing.cjs');
 
 const gpuCache = new Map();
-function detectGpuEncoder(executable) {
-  if (gpuCache.has(executable)) return gpuCache.get(executable);
+async function detectGpuEncoder(executable, width, height, fps) {
+  const key = [executable, width, height, fps].join('|');
+  if (gpuCache.has(key)) return gpuCache.get(key);
   const preferred = process.platform === 'win32' ? 'h264_nvenc' : process.platform === 'darwin' ? 'h264_videotoolbox' : '';
-  let found = '';
-  if (preferred) {
-    try {
-      const probe = spawnSync(executable, ['-hide_banner', '-encoders'], { windowsHide: true, encoding: 'utf8', timeout: 5000 });
-      if (probe.status === 0 && typeof probe.stdout === 'string' && probe.stdout.includes(preferred)) {
-        found = preferred;
-      }
-    } catch {}
-  }
-  gpuCache.set(executable, found);
+  if (!preferred) return '';
+  // A listed codec can still fail on the installed hardware or driver.
+  const found = await new Promise(resolve => {
+    const probe = spawn(executable, ['-v', 'error', '-f', 'lavfi', '-i',
+      'color=s=' + width + 'x' + height + ':r=' + fps, '-frames:v', '2', '-c:v', preferred,
+      '-pix_fmt', 'yuv420p', '-f', 'null', '-'], { windowsHide: true, stdio: 'ignore', timeout: 8000 });
+    probe.once('error', () => resolve(''));
+    probe.once('close', code => resolve(code === 0 ? preferred : ''));
+  });
+  gpuCache.set(key, found);
   return found;
 }
 
@@ -61,7 +62,7 @@ class ExportJob {
   async start() {
     await fs.writeFile(this.tempAudio, Buffer.from(this.request.audio));
     const fps = String(this.fps);
-    const gpuCodec = this.request.encoder === 'gpu' ? detectGpuEncoder(this.executable) : '';
+    const gpuCodec = this.request.encoder === 'gpu' ? await detectGpuEncoder(this.executable, this.request.width, this.request.height, fps) : '';
     const videoCodecArgs =
       gpuCodec === 'h264_nvenc'
         ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', '19']

@@ -1,3 +1,4 @@
+import { ENVIRONMENTS } from '../core/visualDesign';
 import { chakraJourneySession } from './chakraSession';
 import { NATURE, type Settings } from '../core/model';
 import { CHAKRAS } from './soundPlan';
@@ -10,7 +11,7 @@ export function ChakraJourneyControls({ session, disabled, onChange, onRestore, 
     const preset = chakraJourneySession(value);
     preset.chakraJourney.form = journey.form ?? 'classic';
     if (segment) { onChange({ ...session, chakraJourney: preset.chakraJourney, chakraCues: { ...preset.chakraCues, volume: session.chakraCues.volume } }); return; }
-    onChange({ ...preset, loop: session.loop, settings: { ...session.settings, rotation: { ...session.settings.rotation, enabled: false } }, layout: session.layout, chakraCues: { ...preset.chakraCues, volume: session.chakraCues.volume } });
+    onChange({ ...preset, transition: session.transition, adaptive: session.adaptive, loop: session.loop, settings: { ...session.settings, rotation: { ...session.settings.rotation, enabled: false } }, layout: session.layout, chakraCues: { ...preset.chakraCues, volume: session.chakraCues.volume } });
   }
   return <section className="journey-controls"><h2>{segment ? 'Chakra segment' : 'Chakra Journey'}</h2><fieldset disabled={disabled}>
     {!segment && <label className="check"><input type="checkbox" checked={journey.enabled} onChange={e => onChange({ ...session, chakraJourney: { ...journey, form: journey.form ?? 'radiant', enabled: e.target.checked }, ...(e.target.checked ? { settings: { ...session.settings, rotation: { ...session.settings.rotation, enabled: false } }, chakraCues: { ...session.chakraCues, enabled: true, atStart: true, interval: Math.max(20, Math.min(180, session.chakraCues.interval)), sounds: CHAKRAS.map(c => c.id) } } : {}) })} />Use synchronized chakra column</label>}
@@ -26,11 +27,12 @@ export function ChakraJourneyControls({ session, disabled, onChange, onRestore, 
       <label className="range-label" htmlFor="journey-tone-level">Chakra tone level<span>{Math.round(session.chakraCues.volume * 100)}%</span></label><input id="journey-tone-level" type="range" min="0" max=".3" step=".01" value={session.chakraCues.volume} onChange={e => onChange({ ...session, chakraCues: { ...session.chakraCues, volume: Number(e.target.value) } })} />
       <label className="live-field">Chakra figure
         <select value={journey.form ?? 'classic'} onChange={e => change({ form: e.target.value as 'classic' | 'radiant' })}>
-          <option value="radiant">Radiant · unfolding lotuses</option>
+          <option value="radiant">Radiant · flowing light and lotuses</option>
           <option value="classic">Classic · labeled column</option>
         </select>
       </label>
-      <label className="live-field">Chakra visual background<select aria-label="Chakra visual background" value={journey.background ?? 'wormhole'} onChange={e => change({ background: e.target.value as 'wormhole' | 'still' })}><option value="wormhole">Slow cosmic wormhole</option><option value="still">Quiet dark background</option></select></label>
+      <label className="live-field">Chakra visual background<select aria-label="Chakra visual background" value={journey.background ?? 'wormhole'} onChange={e => change({ background: e.target.value as typeof journey.background })}><option value="wormhole">Slow cosmic wormhole</option><option value="still">Quiet dark background</option>
+        {ENVIRONMENTS.map(v => <option key={v.id} value={v.id}>{v.title}</option>)}</select></label>
       <label className="range-label" htmlFor="chakra-motion">Animation strength<span>{Math.round((journey.motion ?? .65) * 100)}%</span></label><input id="chakra-motion" type="range" min="0" max="1" step=".05" value={journey.motion ?? .65} onChange={e => change({ motion: Number(e.target.value) })} />
       <p className="live-note">Symbols bloom at each tone, drift to the next chakra and gently breathe while the sound sustains. Lower animation strength for less motion.</p>
       <h3>Ritual background layers</h3>

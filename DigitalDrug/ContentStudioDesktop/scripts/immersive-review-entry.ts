@@ -5,3 +5,5 @@ export { loadBrandAssets } from '../src/core/branding';
 export { DEFAULT_SETTINGS } from '../src/core/model';
 export { wavBytes } from '../src/core/pcm';
 export { IMMERSIVE_VISUALS, DEFAULT_VISUAL_DESIGN } from '../src/core/visualDesign';
+
+export { ChakraJourneyRenderer } from '../src/live/ChakraJourneyRenderer';

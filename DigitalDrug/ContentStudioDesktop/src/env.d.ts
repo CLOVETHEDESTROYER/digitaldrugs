@@ -4,6 +4,8 @@ import type { LiveCommand, LiveSession, LiveState } from './live/model';
 export type VisualPreset = { id: string; title: string; collection?: string; engine?: 'shader' | 'three' | 'butterchurn'; authorPreset: string; preset?: unknown };
 export type ExportRequest = { recording: Recording; settings: Settings | Record<string, unknown>; duration: number; width: number; height: number; fps?: 30 | 60; encoder?: 'cpu' | 'gpu'; useBatchFolder?: boolean; audio: ArrayBuffer; srt: string; postText?: string };
 export interface DesktopBridge {
+  intelMac?: boolean;
+  platform?: string;
   appInfo(): Promise<{ version: string; platform: string }>;
   ready(): void;
   recover(action: 'reload' | 'logs' | 'render-failed'): Promise<void>;

@@ -1,5 +1,5 @@
 import { chakraFigureY, drawChakraFigure } from '../../core/chakraFigure';
-import { BRAND_THEMES, drawShortsBrand, drawThemeBackdrop } from '../brandTheme.ts';
+import { BRAND_THEMES, frameChakra, drawShortsBrand, drawThemeBackdrop } from '../brandTheme.ts';
 import { breathPhaseAt, SHORT_CHAKRAS, type ShortProject } from '../model.ts';
 import { drawMeditatingSilhouette, drawProceduralChakraMandala, drawStarfield, hexToRgba } from '../proceduralGeometry.ts';
 import { drawCtaBanner, drawHookBlock } from '../typography.ts';
@@ -25,11 +25,13 @@ export function renderBreathChallenge(
   drawThemeBackdrop(ctx, w, h, theme, hexToRgba(activeChakra.color, 0.16 + audioLevel * 0.2), 0.56);
   if (backdrop) {
     ctx.save();
-    ctx.globalAlpha = .42;
+    ctx.globalAlpha = project.backdropVisual === 'cinematic-nebula' && !project.sceneTimeline?.enabled ? .29 : .42;
     ctx.drawImage(backdrop, 0, 0);
     ctx.restore();
   }
   drawStarfield(ctx, w, h, time, theme, 82);
+  ctx.save();
+  frameChakra(ctx, w, h, project.safeZone);
 
   // Meditating vector silhouette + exact midline chakra coordinates
   const figHeight = h * 0.44;
@@ -43,7 +45,8 @@ export function renderBreathChallenge(
   const reached = currentIdx + travel;
   if (radiant) {
     drawChakraFigure(ctx, cx, figTop, figHeight * 1024 / 1190, {
-      time, motion: .8, index: currentIdx, next: Math.min(6, currentIdx + 1),
+      time, motion: Math.min(1, .8 * (project.visualDesign?.movement ?? 1)),
+      light: project.visualDesign?.detail === 'light', index: currentIdx, next: Math.min(6, currentIdx + 1),
       active: state.phase === 'hold', together: state.phase === 'exhale',
       travel,
       toneAge: state.phase === 'hold' ? local : undefined,
@@ -181,4 +184,5 @@ export function renderBreathChallenge(
   ctx.restore();
 
   drawShortsBrand(ctx, w, h, theme, { enabled: project.branding, handle: project.handle, position: 'bottom' });
+  ctx.restore();
 }

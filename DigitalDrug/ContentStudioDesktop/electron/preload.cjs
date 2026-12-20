@@ -14,6 +14,8 @@ if (new URL(location.href).searchParams.get('view') === 'live-output') {
   });
 } else {
 contextBridge.exposeInMainWorld('studio', {
+  intelMac: process.platform === 'darwin' && process.arch === 'x64',
+  platform: process.platform,
   appInfo: () => ipcRenderer.invoke('studio:info'),
   ready: () => ipcRenderer.send('studio:ready'),
   recover: action => ipcRenderer.invoke('studio:recover', action),

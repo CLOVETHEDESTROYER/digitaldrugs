@@ -68,9 +68,15 @@ try {
   });
   await page.getByRole('button', { name: 'Play session', exact: true }).click(); await wait(0, 'heart');
   await clean.screenshot({ path: path.join(output, 'heart.png') });
+  await page.waitForFunction(() => window.queueQaState.fps > 0 && window.queueQaState.peaks?.every(p => p > -90), null, { timeout: 6000 });
+  const monitor = page.locator('[aria-label="LIVE output monitor"]');
+  assert.equal(await monitor.locator('meter').count(), 2);
+  assert.equal(await clean.locator('meter').count(), 0);
+  console.log('LIVE monitor', await monitor.textContent());
   await wait(1); assert.equal((await state()).chakra, undefined);
   await clean.screenshot({ path: path.join(output, 'story.png') });
   await wait(2); await page.waitForTimeout(1800);
+  assert.deepEqual((await state()).peaks, [-90, -90]);
   const audible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('view=live-output')).webContents.isCurrentlyAudible());
   assert.equal(await audible(), false, 'Chakra and story audio stop before the silent ambient block');
   await wait(3, 'crown'); await clean.screenshot({ path: path.join(output, 'crown.png') });

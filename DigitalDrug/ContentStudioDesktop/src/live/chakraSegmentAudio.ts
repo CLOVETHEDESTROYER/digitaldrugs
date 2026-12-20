@@ -6,7 +6,7 @@ import { CHAKRAS } from './soundPlan';
 import { sustainPCM } from './sustain';
 import { TimedClips } from './timedClips';
 
-export async function prepareChakraSegments(context: AudioContext, blocks: ChakraBlock[], budget: number) {
+export async function prepareChakraSegments(context: AudioContext, blocks: ChakraBlock[], budget: number, destination: AudioNode = context.destination) {
   // Share each original tone and one maximum-length sustained buffer across the
   // whole queue. Adding/repeating a segment never duplicates its decoded audio.
   const originals = new Map<string, AudioBuffer>(), held = new Map<string, AudioBuffer>();
@@ -21,16 +21,16 @@ export async function prepareChakraSegments(context: AudioContext, blocks: Chakr
     }
   }
   const guides = blocks.some(b => b.journey.mode === 'guided' && b.journey.voice) ? await Promise.all(RITUAL_GUIDES.map(g => decode('Ritual', g.id + '.wav'))) : [];
-  return new ChakraSegmentAudio(context, originals, held, guides, budget);
+  return new ChakraSegmentAudio(context, originals, held, guides, budget, destination);
 }
 
 export class ChakraSegmentAudio {
   private toneBus: GainNode;
   private guideBus: GainNode;
   private players = new Map<string, { block: ChakraBlock; tones: TimedClips; voice: TimedClips }>();
-  constructor(private context: AudioContext, private originals: Map<string, AudioBuffer>, private held: Map<string, AudioBuffer>, private guides: AudioBuffer[], private budget: number) {
-    this.toneBus = context.createGain(); this.toneBus.gain.value = 0; this.toneBus.connect(context.destination);
-    this.guideBus = context.createGain(); this.guideBus.gain.value = .75; this.guideBus.connect(context.destination);
+  constructor(private context: AudioContext, private originals: Map<string, AudioBuffer>, private held: Map<string, AudioBuffer>, private guides: AudioBuffer[], private budget: number, destination: AudioNode = context.destination) {
+    this.toneBus = context.createGain(); this.toneBus.gain.value = 0; this.toneBus.connect(destination);
+    this.guideBus = context.createGain(); this.guideBus.gain.value = .75; this.guideBus.connect(destination);
   }
   sync(cues: ReturnType<typeof chakraPlaybackCues>, playing: boolean) {
     if (!playing) { this.stop(); return; }

@@ -1,5 +1,5 @@
 import { drawChakraFigure } from '../../core/chakraFigure';
-import { BRAND_THEMES, drawShortsBrand, drawThemeBackdrop } from '../brandTheme.ts';
+import { BRAND_THEMES, frameChakra, drawShortsBrand, drawThemeBackdrop } from '../brandTheme.ts';
 import { SHORT_CHAKRAS, spineStepAt, type ShortProject } from '../model.ts';
 import { drawObsidianOrb, drawProceduralChakraMandala, drawStarfield, hexToRgba } from '../proceduralGeometry.ts';
 import { drawCtaBanner, drawHookBlock, drawKineticCaption } from '../typography.ts';
@@ -33,16 +33,19 @@ export function renderFrequencySpine(
   drawThemeBackdrop(ctx, w, h, theme, hexToRgba(active.color, 0.19 + audioLevel * 0.25), activeRatioY);
   if (backdrop) {
     ctx.save();
-    ctx.globalAlpha = .42;
+    ctx.globalAlpha = project.backdropVisual === 'cinematic-nebula' && !project.sceneTimeline?.enabled ? .29 : .42;
     ctx.drawImage(backdrop, 0, 0);
     ctx.restore();
   }
   drawStarfield(ctx, w, h, time, theme, 48);
+  ctx.save();
+  frameChakra(ctx, w, h, project.safeZone);
 
   const spineX = w * 0.5;
   if (project.chakraFigure === 'radiant') {
     drawChakraFigure(ctx, spineX, h * .255, Math.min(w * .9, h * .52 * 1024 / 1190), {
-      time, motion: .8, index: step.index, next: Math.min(6, step.index + 1),
+      time, motion: Math.min(1, .8 * (project.visualDesign?.movement ?? 1)),
+      light: project.visualDesign?.detail === 'light', index: step.index, next: Math.min(6, step.index + 1),
       travel: step.index < 6 ? Math.max(0, (step.progress - .8) * 5) : 0,
       active: true, toneAge: step.local,
     });
@@ -167,4 +170,5 @@ export function renderFrequencySpine(
   // Comment-trigger CTA
   drawCtaBanner(ctx, w, h, project.ctaText, project.ctaSubtext, theme, 0.878, time > 1.5 ? 1 : time / 1.5);
   drawShortsBrand(ctx, w, h, theme, { enabled: project.branding, handle: project.handle, position: 'bottom' });
+  ctx.restore();
 }

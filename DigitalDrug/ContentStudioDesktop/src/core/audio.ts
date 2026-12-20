@@ -21,7 +21,7 @@ export async function decode(folder: string, file: string) {
   cache.set(key, decoded);
   return decoded;
 }
-export async function prepareAudio(recording: Recording, settings: Settings) {
+export async function prepareAudio(recording: Recording, settings: Settings, levelVoice?: (channels: Float32Array[]) => number) {
   const nature = NATURE.find(item => item.id === settings.nature);
   const [voice, ambient] = await Promise.all([
     decode('Audio', recording.fileName),
@@ -30,7 +30,9 @@ export async function prepareAudio(recording: Recording, settings: Settings) {
   const duration = settings.length === 'full' ? voice.duration : Math.min(Number(settings.length), voice.duration);
   if (duration > 600) throw new Error('This first studio build supports recordings up to 10 minutes.');
   const pcm = (buffer: AudioBuffer) => ({ rate: buffer.sampleRate, channels: Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)) });
-  const mixed = mixPCM(pcm(voice), ambient ? pcm(ambient) : null, settings, duration);
+  const speech = pcm(voice);
+  const gain = levelVoice?.(speech.channels.map(ch => ch.subarray(0, Math.ceil(duration * voice.sampleRate))));
+  const mixed = mixPCM(speech, ambient ? pcm(ambient) : null, settings, duration, gain);
   const playback = audioContext().createBuffer(2, mixed.full[0].length, mixed.rate);
   mixed.full.forEach((channel, i) => playback.copyToChannel(new Float32Array(channel), i));
   return { ...mixed, playback };

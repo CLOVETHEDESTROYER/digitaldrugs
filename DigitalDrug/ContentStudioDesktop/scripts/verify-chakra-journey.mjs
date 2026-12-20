@@ -1,3 +1,4 @@
+import { build } from 'vite';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -58,9 +59,11 @@ try {
   await cleanGuided.screenshot({path:path.join(output,'ritual-complete.png')});
   await page.getByLabel('Chakra session mode').selectOption('focus');
   await page.getByLabel('Focus chakra').selectOption('heart');
+  await page.getByLabel('Chakra visual background').selectOption('cinematic-nebula');
   await page.getByLabel('Sound repetition').selectOption('180');
   await page.getByRole('button',{name:'Prepare session',exact:true}).click();
   await page.waitForFunction(()=>window.journeyQaState.status==='ready' && window.journeyQaState.chakra==='heart');
+  await page.getByLabel('Chakra visual background').selectOption('wormhole');
   await page.getByLabel('Chakra session mode').selectOption('ambient');
   await page.getByLabel('Journey direction', { exact: true }).selectOption('up-down');
   assert.equal(await page.getByLabel('Seconds per chakra', { exact: true }).inputValue(), '30');
@@ -106,13 +109,14 @@ try {
   await page.waitForFunction(() => window.journeyQaState.chakra === 'root');
   // Render all seven lighting states without waiting several minutes. This QA-only
   // renderer uses the real production drawing code and the bundled artwork.
-  const ts = require('typescript');
-  const transform = async name => ts.transpileModule((await readFile(path.join(root, name), 'utf8')).replace(/^import .*;\r?\n/gm, ''), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText.replace(/\bexport /g, '');
-  const code = await transform('src/core/branding.ts') + '\n' + await transform('src/live/chakraJourney.ts') + '\n' + await transform('src/live/ChakraJourneyRenderer.ts');
-  await clean.evaluate(async ({ code, chakras, session }) => {
-    const qa = new Function('CHAKRAS', code + '\nreturn { Renderer: ChakraJourneyRenderer, init: async () => { mark = new Image(); mark.src = \"./studio/Brand/zenwave-triangle.png\"; await mark.decode(); } };')(chakras);
-    await qa.init(); window.qaJourneyRenderer = await qa.Renderer.load(); window.qaJourneySession = session;
-  }, { code, chakras: CHAKRAS, session });
+  await build({ configFile: false, publicDir: false, logLevel: 'error', build: { outDir: path.join(folder, 'bundle'), lib: { entry: path.join(root, 'scripts/immersive-review-entry.ts'), name: 'ZenWaveReview', formats: ['iife'], fileName: () => 'review.js' } } });
+  const code = await readFile(path.join(folder,'bundle/review.js'), 'utf8');
+  await clean.evaluate(async ({ code, session }) => {
+    const qa = new Function(code + '\nreturn ZenWaveReview;')();
+    await qa.loadBrandAssets();
+    window.qaJourneyRenderer = await qa.ChakraJourneyRenderer.load();
+    window.qaJourneySession = session;
+  }, { code, session });
   for (let i = 0; i < 7; i++) {
     await clean.evaluate(i => window.qaJourneyRenderer.draw(document.querySelector('canvas'), i * 20, window.qaJourneySession, true, () => 16), i);
     await clean.locator('canvas').screenshot({ path: path.join(output, 'chakra-' + CHAKRAS[i].id + '.png') });
@@ -127,7 +131,7 @@ try {
   const animationAudit = await clean.evaluate(() => {
     const canvas = document.createElement('canvas'), renderer = window.qaJourneyRenderer;
     canvas.width=720;canvas.height=1280;canvas.getContext('2d',{alpha:false,willReadFrequently:true});
-    const s=structuredClone(window.qaJourneySession); s.chakraJourney={...s.chakraJourney,mode:'guided',voice:true,focus:'root',repeat:60,sustain:45,motion:.65,background:'wormhole'};
+    const s=structuredClone(window.qaJourneySession); s.chakraJourney={...s.chakraJourney,form:'classic',mode:'guided',voice:true,focus:'root',repeat:60,sustain:45,motion:.65,background:'wormhole'};
     const draw=CanvasRenderingContext2D.prototype.drawImage, sprites=[];
     CanvasRenderingContext2D.prototype.drawImage=function(...args){if(args[0]?.width===192&&args[0]?.height===192&&args.length===5){sprites.push({size:args[3],y:this.getTransform().f});}return draw.apply(this,args);};
     let hit,settled,from,to;
@@ -141,12 +145,25 @@ try {
     const hash=()=>{const pixels=ctx.getImageData(10,250,70,350).data;let h=0;for(let i=0;i<pixels.length;i+=4)h=(h*31+pixels[i]+pixels[i+1])>>>0;return h;};
     renderer.draw(canvas,30,s,true,()=>45);const first=hash();renderer.draw(canvas,31,s,true,()=>45);const second=hash();
     renderer.draw(canvas,31,s,false,()=>45);const paused=canvas.toDataURL();renderer.draw(canvas,31,s,false,()=>45);const frozen=paused===canvas.toDataURL();
+    // The Classic sprite measurements above are independent of the Radiant vector layers.
+    s.chakraJourney = { ...s.chakraJourney, form:'radiant', mode:'focus', focus:'heart', background:'still', captions:false };
+    const sample = (time, motion) => {
+      s.chakraJourney.motion = motion;
+      renderer.draw(canvas,time,s,true,()=>45);
+      return canvas.toDataURL();
+    };
+    const held = sample(10,.8);
+    const trailsMove = held !== sample(11,.8);
+    const seekStable = held === sample(10,.8);
+    const noMotion = sample(10,0) === sample(11,0);
+    s.chakraJourney.motion = .65;
     const start=performance.now();for(let i=0;i<60;i++)renderer.draw(canvas,30+i/30,s,true,()=>45);const averageMs=(performance.now()-start)/60;
     renderer.draw(canvas,.15,s,true,()=>45);
     document.querySelector('canvas').getContext('2d').drawImage(canvas,0,0);
-    return {hit,settled,from,to,backgroundMoves:first!==second,frozen,averageMs};
+    return {hit,settled,from,to,trailsMove,seekStable,noMotion,backgroundMoves:first!==second,frozen,averageMs};
   });
   await writeFile(path.join(output,'animation-result.json'),JSON.stringify(animationAudit,null,2));
+  assert.ok(animationAudit.trailsMove && animationAudit.seekStable && animationAudit.noMotion);
   assert.ok(animationAudit.hit.size>animationAudit.settled.size*1.2);
   assert.ok(Math.abs(animationAudit.from.y-animationAudit.to.y)>15);
   assert.equal(animationAudit.backgroundMoves,true);assert.equal(animationAudit.frozen,true);

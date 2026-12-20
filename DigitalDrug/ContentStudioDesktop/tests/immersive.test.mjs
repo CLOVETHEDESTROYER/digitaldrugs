@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_VISUAL_DESIGN, IMMERSIVE_VISUALS, restoreVisualDesign, VISUAL_PALETTES } from '../src/core/visualDesign.ts';
+import { DEFAULT_VISUAL_DESIGN, ENVIRONMENTS, IMMERSIVE_VISUALS, restoreVisualDesign, VISUAL_PALETTES } from '../src/core/visualDesign.ts';
 import { restoreRotation } from '../src/core/visualRotation.ts';
 import { immersivePreset } from '../src/core/immersivePresets.ts';
 import { DEFAULT_SETTINGS, restoreSettings } from '../src/core/model.ts';
@@ -33,4 +33,17 @@ test('portable controls bound malformed imports and preserve old visual choices'
 test('rotation retains a growing full library without silently dropping the last scenes', () => {
   const ids=Array.from({length:35},(_,i)=>'visual-'+i);
   assert.deepEqual(restoreRotation({visuals:ids}).visuals,ids);
+});
+
+test('environment selections survive LIVE, chakra, Shorts and Quantum project reloads', () => {
+  for (const { id } of ENVIRONMENTS) {
+    const session = starterSession();
+    session.settings.visual = id;
+    session.chakraJourney.background = id;
+    const saved = parseSession(JSON.parse(JSON.stringify(session)));
+    assert.equal(saved.settings.visual, id);
+    assert.equal(saved.chakraJourney.background, id);
+    assert.equal(restoreShortProject({ template: 'frequency-spine', backdropVisual: id }).backdropVisual, id);
+    assert.equal(restoreShortProject({ template: 'quantum-code', quantum: { visual: id } }).quantum.visual, id);
+  }
 });

@@ -33,11 +33,21 @@ export const IMMERSIVE_VISUALS = [
   { id: 'immersive-silk', title: 'Silk Galaxy', engine: 'shader', scene: 6, colors: ['#4fc8d3', '#b968d9', '#fbd1a2'] },
   { id: 'immersive-garden', title: 'Resonance Garden', engine: 'butterchurn', scene: 7, colors: ['#70deab', '#9275e1', '#ffe2ad'] },
 ] as const;
+export const ENVIRONMENTS = [
+  { id: 'cinematic-passage', title: 'Prism Wormhole', colors: ['#27ebff', '#8743ff', '#ffe4ae'], mode: 'PASSAGE' },
+  { id: 'cinematic-nebula', title: 'Nebula Drift', colors: ['#3ec7ff', '#be46dd', '#ffaf72'], mode: 'NEBULA' },
+  { id: 'cinematic-sanctum', title: 'Golden Sanctum', colors: ['#ffc55b', '#38b9ca', '#fff5bd'], mode: 'SANCTUM' },
+] as const;
+export type EnvironmentId = typeof ENVIRONMENTS[number]['id'];
+export function isEnvironment(id: unknown): id is EnvironmentId {
+  return ENVIRONMENTS.some(scene => scene.id === id);
+}
 export const CINEMATIC_VISUALS = [
   { id: 'cinematic-solar', title: 'Solar Halo', colors: ['#ffad51', '#fa5529', '#fff1be'] },
   { id: 'cinematic-tidal', title: 'Tidal Light', colors: ['#40f6df', '#2676fc', '#cafff8'] },
   { id: 'cinematic-lotus', title: 'Lotus Bloom', colors: ['#fc8fdf', '#8643ff', '#ffe2fa'] },
   { id: 'cinematic-body', title: 'Energy Body', colors: ['#61ebff', '#7360ff', '#ffe0a1'] },
+  ...ENVIRONMENTS,
 ] as const;
 export type CinematicId = typeof CINEMATIC_VISUALS[number]['id'];
 export function isCinematic(id: unknown): id is CinematicId {

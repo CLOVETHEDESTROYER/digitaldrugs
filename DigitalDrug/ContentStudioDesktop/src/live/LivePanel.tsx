@@ -85,6 +85,10 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
       chakraPreset.settings = { ...chakraPreset.settings, beat: session.settings.beat, beatLevel: session.settings.beatLevel, nature: session.settings.nature, natureLevel: session.settings.natureLevel };
       chakraPreset.natureRotation = { ...session.natureRotation };
       const parsed = chakra ? parseSession(chakraPreset) : auto ? quickRelaxSession((curated.length ? curated : window.ZenWavePresets).map(item => item.id)) : parseSession(session);
+      if (auto || chakra) {
+        parsed.adaptive = session.adaptive;
+        parsed.transition = session.transition;
+      }
       setSession(parsed);
       if (auto || chakra) setSelected(parsed.blocks[0].id);
       submitted.current = contentKey(parsed);
@@ -134,6 +138,16 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
         <div className="live-monitor">{frame ? <img src={frame} alt="Preview of ZenWave Live Output" /> : <div className="live-empty"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="35"/><circle cx="50" cy="50" r="24"/></svg><strong>Your session starts here.</strong><p>Prepare the queue to open a clean portrait window for TikTok LIVE Studio.</p></div>}</div>
         {block.kind === 'ambient' && <p className="live-note">{NATURE.find(item => item.id === session.settings.nature)?.title} · {session.settings.beat === 'off' ? 'Binaural off' : session.settings.beat + ' binaural'} · visual changes every {session.settings.rotation.interval / 60} minutes</p>}
         {prepared && <p className="live-note sound-status" aria-label="LIVE sound status">Nature: {NATURE.find(n => n.id === state.nature)?.title ?? 'None'}{state.nextNature ? (state.natureTransition ? ' · crossfading to ' : ' · next: ') + NATURE.find(n => n.id === state.nextNature)?.title + (state.natureTransition ? '' : ' in ' + formatTime(state.natureChangeIn ?? 0)) : ''}{session.chakraCues.enabled && session.chakraJourney.mode !== 'guided' ? ' · Chakra cue in ' + formatTime(state.chakraNextIn ?? 0) : ''}{session.narration && !state.chakra && session.mantraSchedule.mode === 'interval' ? ' · Mantra in ' + formatTime(state.mantraNextIn ?? 0) : ''}</p>}
+        {prepared && state.status === 'playing' && <div className="live-note" aria-label="LIVE output monitor">
+          <strong>{state.fps ?? '…'} / 30 fps</strong>
+          {state.fps !== undefined && state.fps < 24 && ' · Rendering below target'}
+          <span> · {session.adaptive === false ? 'Fixed' : 'Auto'} · {Math.round((state.renderScale ?? 1) * 100)}% detail</span>
+          {state.peaks?.map((peak, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 10 }}>
+            {i ? 'R' : 'L'} <meter aria-label={i ? 'Right peak' : 'Left peak'} min={-60} max={0} low={-6} high={-2} optimum={-18} value={Math.max(-60, peak)} style={{ width: 60 }} />
+            {peak <= -90 ? '−∞' : peak} dBFS
+          </span>)}
+          {state.visualStatus && <div>{state.visualStatus}</div>}
+        </div>}
         <div className="live-current"><strong>{prepared ? state.phase : 'Breathe & manifest'}</strong><span>{prepared ? `${formatTime(state.time)} / ${formatTime(state.duration)}${running && state.countdown ? ` · ${state.countdown}s` : ''}` : 'Complete recordings · whole breathing cycles'}</span></div>
         <AudioPreview ref={previewAudio} session={block.kind === 'chakra' ? chakraBlockSession(session, block) : session} recordings={recordings} selected={selected} disabled={busy || running} />
         <div className="host-controls"><button className="primary-button" disabled={!prepared || busy || changed} onClick={() => void command({ type: running ? 'pause' : 'play' })}>{running ? 'Pause session' : 'Play session'}</button><button disabled={!prepared || busy} onClick={() => void command({ type: 'restart' })}>Restart</button><button disabled={!prepared || busy || changed || state.pendingNext} onClick={() => void command({ type: 'next' })}>{state.pendingNext ? 'Next queued…' : 'Next block'}</button></div>
@@ -143,6 +157,21 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
         <p className="hotkey-note">While output is open: Ctrl/⌘ + Alt + Space play/pause · N next · B natural breathing · R restart.</p>
       </main>
       <aside className="live-inspector" ref={inspector}>{!session.blocks.some(b => b.kind === 'chakra') && <ChakraJourneyControls session={session} disabled={busy || running} onChange={setSession} onRestore={canRestoreJourney ? restorePreviousJourney : undefined} />}{session.chakraJourney.enabled && <button className="sacred-playlist-button" disabled={busy || running} onClick={() => { try { setSession(convertChakraToQueue(session)); setNotice('Chakra Journey converted. Add stories or relaxation blocks, then prepare.'); } catch (error) { setError(String(error)); } }}>Use chakra as queue segment</button>}{block.kind === 'chakra' ? <ChakraSegmentEditor session={session} block={block} disabled={busy || running} onChange={setSession} /> : <BlockEditor rotating={session.settings.rotation.enabled || session.chakraJourney.enabled} block={block} recordings={recordings} disabled={busy || running} onChange={next => setSession({ ...session, blocks: session.blocks.map(b => b.id === next.id ? next : b) })} />}
+        <section>
+          <h2>LIVE rendering</h2>
+          <fieldset disabled={busy || running}>
+            <label className="check"><input type="checkbox" checked={session.adaptive !== false}
+              onChange={e => setSession({ ...session, adaptive: e.target.checked })} />Adaptive rendering</label>
+            <p className="live-note">Reduce animation detail when frames fall behind. Restore it after sustained recovery. Output stays at 720 × 1280.</p>
+            <label className="live-field">Visual transition
+              <select aria-label="Visual transition" value={session.transition ?? 'flow'}
+                onChange={e => setSession({ ...session, transition: e.target.value as LiveSession['transition'] })}>
+                <option value="flow">Flow · gentle zoom and glow</option>
+                <option value="dissolve">Simple dissolve</option>
+              </select>
+            </label>
+          </fieldset>
+        </section>
         <section><h2>Animation rotation</h2><fieldset disabled={busy || running || session.chakraJourney.enabled}>
           <label className="live-field">Starting visual<select aria-label="Starting visual" value={session.settings.visual} onChange={event => settings('visual', event.target.value)}><VisualOptions /></select></label>
           <VisualDesignControls value={session.settings.visualDesign} onChange={value => settings('visualDesign', value)} />

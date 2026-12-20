@@ -1,3 +1,4 @@
+import { liveOutput } from './output';
 import { sustainPCM } from './sustain';
 import { chakraToneEvents, RITUAL_GUIDES, chakraOrder, type ChakraJourney } from './chakraJourney';
 import { BEATS, NATURE, type Settings } from '../core/model';
@@ -33,8 +34,9 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
   }
   const chimes = [...uniqueChimes.keys()].length ? chakraSequence.map(id => uniqueChimes.get(id)!) : [];
   const guides = journey.enabled && journey.mode === 'guided' && journey.voice ? await Promise.all(RITUAL_GUIDES.map(g => decode('Ritual', g.id + '.wav'))) : [];
+  const output = liveOutput(context);
   const bus = context.createGain(), master = context.createGain(); master.gain.value = 0;
-  bus.connect(master); master.connect(context.destination);
+  bus.connect(master); master.connect(output.input);
   const left = context.createAnalyser(), right = context.createAnalyser(), splitter = context.createChannelSplitter(2);
   left.fftSize = right.fftSize = 1024; master.connect(splitter); splitter.connect(left, 0); splitter.connect(right, 1);
   const beatGain = settings.beat === 'off' ? 0 : settings.beatLevel;
@@ -54,7 +56,7 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
   let chakraGuard: ((time: number, durations: number[]) => { slot: number; index: number; at: number; duration?: number; release?: number }[]) | undefined;
   const chakraPlayer = new TimedClips(context, bus, chimes, chakra.interval, chakra.atStart, chakraGain * budget, true,
     time => chakraGuard ? chakraGuard(time, chimes.map(b => b.duration)) : journey.enabled && journey.mode ? chimes.length ? chakraToneEvents(time, chakra.interval, journey) : [] : cueEvents(time, chakra.interval, chakra.atStart, chimes.length));
-  const guideBus = context.createGain(); guideBus.gain.value = .75; guideBus.connect(context.destination);
+  const guideBus = context.createGain(); guideBus.gain.value = .75; guideBus.connect(output.input);
   const guidePlayer = new TimedClips(context, guideBus, guides, 120, true, 1, false, time => {
     const cycle = Math.floor(time / 1200);
     return guides.length ? [cycle, cycle + 1].flatMap(pass => RITUAL_GUIDES.map((g, index) => ({ slot: pass * 10 + index, index, at: pass * 1200 + g.at }))).filter(e => e.at <= time + 3 && e.at + guides[e.index].duration > time) : [];
@@ -101,7 +103,7 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
     }
   }
   return {
-    left, right, sync, chakraBudget: budget,
+    output, left, right, sync, chakraBudget: budget,
     guardChakra(guard: NonNullable<typeof chakraGuard>) { chakraGuard = guard; },
     chakraDuration(id: string) { return uniqueChimes.get(id)?.duration ?? 0; },
     state(time: number) {
@@ -110,6 +112,7 @@ export async function createAmbience(context: AudioContext, settings: Settings, 
     },
     setLevel(value: number) { master.gain.setTargetAtTime(value, context.currentTime, .035); },
     dispose() {
+      output.dispose();
       stopNature(); chakraPlayer.stop(); guidePlayer.stop(); guideBus.disconnect(); oscillators.forEach(source => { source.stop(); source.disconnect(); });
       beatNodes.forEach(node => node.disconnect()); bus.disconnect(); master.disconnect(); splitter.disconnect(); left.disconnect(); right.disconnect(); buffers.clear();
     },

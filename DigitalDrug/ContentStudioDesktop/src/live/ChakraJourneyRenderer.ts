@@ -1,3 +1,5 @@
+import { EnvironmentRenderer } from '../core/EnvironmentRenderer';
+import { isEnvironment, restoreVisualDesign } from '../core/visualDesign';
 import { chakraFigureY, drawChakraFigure, loadChakraFigure } from '../core/chakraFigure';
 import { drawBrand } from '../core/branding';
 import { CHAKRAS } from './soundPlan';
@@ -5,6 +7,13 @@ import { chakraOrder, chakraToneEvents, chakraJourneyMoment, CHAKRA_COLORS, CHAK
 import type { LiveSession } from './model';
 
 export class ChakraJourneyRenderer {
+  private background?: { key: string; renderer: EnvironmentRenderer; gl: WebGL2RenderingContext };
+  private releaseBackground() {
+    if (!this.background) return;
+    this.background.renderer.dispose();
+    this.background.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    this.background = undefined;
+  }
   private symbols: HTMLCanvasElement[];
   constructor(private art: HTMLImageElement) {
     this.symbols = CHAKRA_HEIGHTS.map(height => {
@@ -17,13 +26,13 @@ export class ChakraJourneyRenderer {
       return sprite;
     });
   }
-  private drawWormhole(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, motion: number, color: string) {
+  private drawWormhole(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, motion: number, color: string, light: boolean) {
     const t = time * motion, cx = w * (.5 + .035 * Math.sin(t * .07)), cy = h * (.47 + .02 * Math.cos(t * .09));
     const extent = Math.hypot(w, h) * .7;
     ctx.save(); ctx.globalCompositeOperation = 'screen';
     // Finite perspective rings and twisted spokes give the same forward-flight
     // feeling as our space scenes, without allocating another WebGL renderer.
-    for (let ring = 0; ring < 36; ring++) {
+    for (let ring = 0; ring < 36; ring += light ? 2 : 1) {
       const depth = ((ring / 36 + t * .016) % 1), radius = 14 + depth ** 2.5 * extent;
       ctx.globalAlpha = Math.sin(depth * Math.PI) * .32;
       ctx.strokeStyle = ring % 3 === 0 ? color : ring % 3 === 1 ? '#536ad5' : '#9966cc';
@@ -36,7 +45,7 @@ export class ChakraJourneyRenderer {
       }
       ctx.closePath(); ctx.stroke();
     }
-    for (let spoke = 0; spoke < 16; spoke++) {
+    for (let spoke = 0; spoke < 16; spoke += light ? 2 : 1) {
       ctx.globalAlpha = .13; ctx.strokeStyle = '#93a2ed'; ctx.lineWidth = .8; ctx.beginPath();
       for (let j = 0; j <= 48; j++) {
         const d = j / 48, r = 14 + d ** 2.5 * extent, a = spoke / 16 * Math.PI * 2 + d * 2 + t * .035;
@@ -45,7 +54,7 @@ export class ChakraJourneyRenderer {
       }
       ctx.stroke();
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < (light ? 32 : 70); i++) {
       const d = (i * .6180339 + t * .012) % 1, a = i * 2.39996 + t * .008, r = 20 + d ** 2 * extent;
       ctx.globalAlpha = Math.sin(d * Math.PI) * .55; ctx.strokeStyle = '#cad4ff'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 1.25);
@@ -59,7 +68,7 @@ export class ChakraJourneyRenderer {
   static async load() {
     return new ChakraJourneyRenderer(await loadChakraFigure());
   }
-  draw(canvas: HTMLCanvasElement, time: number, session: LiveSession, playing: boolean, toneDuration: (id: string) => number, finished = false) {
+  draw(canvas: HTMLCanvasElement, time: number, session: LiveSession, playing: boolean, toneDuration: (id: string) => number, finished = false, renderScale = 1) {
     const ctx = canvas.getContext('2d', { alpha: false })!, fullW = canvas.width, fullH = canvas.height;
     ctx.reset();
     const w = fullW * (1 - session.layout.right / 100), h = fullH * (1 - session.layout.bottom / 100), scale = w / 720;
@@ -69,7 +78,29 @@ export class ChakraJourneyRenderer {
     const color = CHAKRA_COLORS[current.index], chakra = CHAKRAS[current.index];
     const bg = ctx.createRadialGradient(w / 2, h * .52, 0, w / 2, h * .52, h * .7);
     bg.addColorStop(0, '#111126'); bg.addColorStop(1, '#02050c'); ctx.fillStyle = bg; ctx.fillRect(0, 0, fullW, fullH);
-    if (session.chakraJourney.background !== 'still') this.drawWormhole(ctx, w, h, time, motion, color);
+    const light = renderScale < 1 || session.settings.visualDesign?.detail === 'light';
+    const scene = session.chakraJourney.background;
+    if (isEnvironment(scene)) {
+      const design = restoreVisualDesign(session.settings.visualDesign);
+      design.movement = motion;
+      if (light) design.detail = 'light';
+      const key = JSON.stringify([scene, design, w, h, renderScale]);
+      if (this.background?.key !== key) {
+        this.releaseBackground();
+        const surface = document.createElement('canvas');
+        surface.width = Math.round(w * renderScale);
+        surface.height = Math.round(h * renderScale);
+        const gl = surface.getContext('webgl2', { alpha: false, antialias: false });
+        if (!gl) throw new Error('WebGL 2 is unavailable. Choose the quiet chakra background.');
+        this.background = { key, gl, renderer: new EnvironmentRenderer(surface, gl, scene, design) };
+      }
+      ctx.globalAlpha = scene === 'cinematic-nebula' ? .29 : .42;
+      ctx.drawImage(this.background.renderer.render(time), 0, 0, w, h);
+      ctx.globalAlpha = 1;
+    } else {
+      this.releaseBackground();
+      if (scene !== 'still') this.drawWormhole(ctx, w, h, time, motion, color, light);
+    }
     const width = Math.min(w * .96, h * (guided ? .52 : .65) * 1024 / 1190), height = width * 1190 / 1024;
     const rect = { x: (w - width) / 2, y: h * .19 + Math.sin(time * .3) * 2 * scale * motion, width, height };
     const nodeY = (i: number) => rect.y + chakraFigureY(i) * rect.height;
@@ -84,7 +115,7 @@ export class ChakraJourneyRenderer {
     const waiting = guided && current.stage === 'chakra' && current.phase < (session.chakraJourney.entryDelay ?? 2);
     if (radiant) {
       drawChakraFigure(ctx, x, rect.y, width, {
-        time, motion, index: current.index, next: current.nextIndex, active: active && !waiting,
+        time, motion, light, index: current.index, next: current.nextIndex, active: active && !waiting,
         travel: guided && (current.stage !== 'chakra' || current.index === 6) ? 0 : current.travel,
         together: current.stage === 'integration',
         toneAge: active && (session.chakraJourney.mode ? eventTone : tone) ? age : undefined,
@@ -192,5 +223,5 @@ export class ChakraJourneyRenderer {
     if (session.settings.branding) drawBrand(ctx,w,h,.975);
     if (session.guides) { ctx.strokeStyle = '#f6c38c'; ctx.setLineDash([8, 6]); ctx.strokeRect(w * .04, h * .03, w * .92, h * .94); ctx.setLineDash([]); }
   }
-  dispose() { this.symbols.forEach(sprite => { sprite.width = sprite.height = 1; }); }
+  dispose() { this.releaseBackground(); this.symbols.forEach(sprite => { sprite.width = sprite.height = 1; }); }
 }

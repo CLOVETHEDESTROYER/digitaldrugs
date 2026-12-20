@@ -51,7 +51,7 @@ export function loadChakraFigure() {
 
 type Activation = {
   time: number; motion: number; index: number; next: number; travel: number;
-  active: boolean; toneAge?: number; together?: boolean;
+  active: boolean; toneAge?: number; together?: boolean; light?: boolean;
 };
 
 function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, strength: number) {
@@ -99,6 +99,96 @@ export function chakraFigureY(i: number) {
   return (CHAKRA_HEIGHTS[i] * 1536 - top) / height;
 }
 
+// Paths use the 1024 x 1190 seated artwork's centreline as x = 0.
+// Draw one side twice so the energy channels follow the mirrored anatomy.
+let channels: Path2D | undefined;
+function illuminateBody(ctx: CanvasRenderingContext2D, clock: number, color: string, strength: number, light: boolean) {
+  channels ??= new Path2D([
+    'M0 584 C60 576 150 481 190 495 C240 522 214 688 270 751 S317 903 390 962',
+    'M0 570 C52 575 151 552 185 518 C211 554 177 706 249 787 Q295 842 367 967',
+    'M0 581 C100 633 184 605 196 531 M0 587 Q158 659 163 603',
+    'M0 1040 C155 1019 272 922 386 969 C455 1006 348 1087 40 1126',
+    'M0 1081 C130 1122 383 1062 413 1001',
+    'M0 1020 C161 932 59 785 131 663 C161 587 99 519 57 460',
+    'M0 997 C96 941 52 784 97 705 S101 588 39 457',
+    'M0 437 Q69 422 59 364 C146 199 21 181 0 181',
+  ].join(' '));
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let side = 0; side < 2; side++) {
+    ctx.scale(-1, 1);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = .26 * strength;
+    ctx.lineWidth = 5;
+    ctx.stroke(channels);
+    // Align the leading edges of the dashes so the bright tip leaves a fading tail.
+    for (const length of light ? [36, 6] : [83, 38, 15, 5]) {
+      ctx.setLineDash([length, 237 - length]);
+      ctx.lineDashOffset = length - clock * 144;
+      ctx.strokeStyle = length < 10 ? '#fff1be' : color;
+      ctx.lineWidth = length < 10 ? 5 : 3;
+      ctx.globalAlpha = strength * Math.min(.92, 13 / length);
+      ctx.stroke(channels);
+    }
+    glow(ctx, 382, 963, 84, color, strength * (.27 + .13 * Math.sin(clock * 2)));
+  }
+  ctx.restore();
+}
+
+function drawCurrent(ctx: CanvasRenderingContext2D, clock: number, focus: number, color: string, strength: number, light: boolean) {
+  const start = chakraFigureY(0) * height, end = chakraFigureY(6) * height;
+  ctx.save();
+  const filament = ctx.createLinearGradient(0, end, 0, start);
+  const centre = Math.max(0, Math.min(1, (focus - end) / (start - end)));
+  filament.addColorStop(0, color + '55');
+  filament.addColorStop(centre, '#fff6cf');
+  filament.addColorStop(1, color + '55');
+  ctx.strokeStyle = filament;
+  ctx.globalAlpha = .75 * strength;
+  for (const sign of [-1, 1]) {
+    ctx.beginPath();
+    const steps = light ? 48 : 96;
+    for (let i = 0; i <= steps; i++) {
+      const p = i / steps;
+      const x = sign * Math.sin(p * circle * 3 - clock * 1.85) * Math.sin(Math.PI * p) * 39;
+      ctx.lineTo(x, start + (end - start) * p);
+    }
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Sample a short arc of each orbit analytically, so seeking, pausing and
+// offline exports never depend on the preceding frame or the display rate.
+function orbitTrails(ctx: CanvasRenderingContext2D, clock: number, color: string, strength: number, light: boolean) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < (light ? 8 : 17); i++) {
+    const radius = 126 + i * 43 % 158;
+    const angle = i * 2.39996 + clock * (.47 + i % 4 * .09);
+    const depth = .5 + .5 * Math.sin(angle);
+    ctx.save();
+    ctx.rotate(.27 * Math.sin(i * 3.7 + clock * .35));
+    const ry = radius * (.25 + (i % 3) * .073);
+    ctx.strokeStyle = i % 3 ? color : '#ffd68e';
+    for (let k = light ? 1 : 3; k >= 0; k--) {
+      ctx.globalAlpha = strength * (.3 + .58 * depth) / (1 + k * 1.8);
+      ctx.lineWidth = (2.8 + 2 * depth) / (1 + k * .62);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius, ry, 0, angle - (k + 1) * .085, angle - k * .085);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fff9da';
+    ctx.beginPath();
+    ctx.arc(radius * Math.cos(angle), ry * Math.sin(angle), 3 + 2 * depth, 0, circle);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 export function drawChakraFigure(ctx: CanvasRenderingContext2D, cx: number, y: number, width: number, state: Activation) {
   if (!seated) return;
   const { motion, index, next, toneAge, active } = state;
@@ -130,6 +220,18 @@ export function drawChakraFigure(ctx: CanvasRenderingContext2D, cx: number, y: n
   // A point of light carries the movement between centres without moving the body.
   const travel = motion > 0 ? state.travel : 0;
   const focusY = node(index) + (node(next) - node(index)) * travel;
+  // Match the outgoing and incoming orbit colours at the handoff.
+  const tint = travel > 0 ? '#' + [1, 3, 5].map(offset => {
+    const a = parseInt(color.slice(offset, offset + 2), 16);
+    const b = parseInt(CHAKRA_COLORS[next].slice(offset, offset + 2), 16);
+    return Math.round(a + (b - a) * travel).toString(16).padStart(2, '0');
+  }).join('') : color;
+  const light = !!state.light;
+  const intensity = motion * (active ? .72 + .28 * attack : state.together ? .8 : .25);
+  if (intensity > 0) {
+    illuminateBody(ctx, clock, tint, intensity, light);
+    drawCurrent(ctx, clock, focusY, tint, intensity, light);
+  }
   for (let i = 0; i < 7; i++) {
     const current = active && i === index;
     const lit = current ? 1 : state.together ? .68 : .1;
@@ -148,30 +250,43 @@ export function drawChakraFigure(ctx: CanvasRenderingContext2D, cx: number, y: n
     }
   }
   if (active) {
-    for (let i = 0; i < 48; i++) {
-      const angle = i * 2.39996 + clock * .24;
-      const r = 88 + (i % 11) * 15 + 32 * open;
-      const px = r * Math.cos(angle), py = focusY + r * .55 * Math.sin(angle);
-      ctx.fillStyle = i % 3 === 0 ? '#fff2c4' : color;
-      ctx.globalAlpha = .53 + .32 * Math.sin(i + clock * 1.2);
-      ctx.beginPath();
-      ctx.arc(px, py, 1.8 + (i % 4) * .8, 0, circle);
-      ctx.fill();
-    }
-    if (motion && toneAge !== undefined) {
-      for (const delay of [0, .65, 1.3]) {
-        const p = (toneAge - delay) / 3.6;
-        if (p < 0 || p > 1) continue;
-        ctx.globalAlpha = (1 - p) ** 2 * motion;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 4.5 - 3 * p;
+    if (motion > 0) {
+      ctx.save();
+      ctx.translate(0, focusY);
+      orbitTrails(ctx, clock, tint, intensity, light);
+      // A slow wave continues through long holds between audible cues.
+      const phase = (clock / 5.6) % 1;
+      // Fade the rings at the edges of the figure, before they reach the captions.
+      const edge = ctx.createLinearGradient(0, -focusY - 48, 0, height - focusY + 48);
+      edge.addColorStop(0, tint + '00');
+      edge.addColorStop(.12, tint);
+      edge.addColorStop(.88, tint);
+      edge.addColorStop(1, tint + '00');
+      const wave = (p: number, amplitude: number) => {
+        const radius = 63 + 307 * (1 - (1 - p) ** 2);
+        ctx.globalAlpha = amplitude * motion * Math.sin(Math.PI * p) * (1 - p);
+        ctx.strokeStyle = edge;
+        ctx.lineWidth = 6 - 3 * p;
         ctx.beginPath();
-        ctx.arc(0, node(index), 50 + 365 * p, 0, circle);
+        ctx.arc(0, 0, radius, 0, circle);
         ctx.stroke();
+        ctx.globalAlpha *= .45;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 14, 0, circle);
+        ctx.stroke();
+      };
+      wave(phase, .55);
+      if (toneAge !== undefined) {
+        for (const delay of [0, .65]) {
+          const p = (toneAge - delay) / 3.6;
+          if (p >= 0 && p <= 1) wave(p, 1);
+        }
       }
+      ctx.restore();
     }
     glow(ctx, 0, focusY, 32 + 14 * open, '#fff4d5', .85);
-    if (state.travel > 0 && motion > 0) glow(ctx, 0, focusY, 70, color, .75);
+    if (state.travel > 0 && motion > 0) glow(ctx, 0, focusY, 70, tint, .75);
   }
   ctx.restore();
 }

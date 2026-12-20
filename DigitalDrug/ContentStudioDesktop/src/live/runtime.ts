@@ -1,3 +1,6 @@
+import { LiveQuality } from './adaptive';
+import { blendVisuals, transitionColors } from '../core/liveTransition';
+import { restoreVisualDesign } from '../core/visualDesign';
 import { audioContext, decode } from '../core/audio';
 import { captionAt, type Recording } from '../core/model';
 import { StudioRenderer } from '../core/renderer';
@@ -28,7 +31,11 @@ export class LiveRuntime {
   private natural = true;
   private raf = 0;
   private timer = 0;
-  private lastFrame = 0;
+  private fps?: number;
+  private quality = new LiveQuality();
+  private appliedScale = 1;
+  private energy = 0;
+  private backgroundFade?: { frame: HTMLCanvasElement; start: number; duration: number; from: string };
   private lastReport = 0;
   private engine?: StudioRenderer;
   private visual = '';
@@ -40,7 +47,7 @@ export class LiveRuntime {
   private transitionFrame?: HTMLCanvasElement;
   private transitionStartedAt = 0;
   private constructor(private canvas: HTMLCanvasElement, readonly timeline: Timeline, private library: Recording[], private buffers: Map<string, AudioBuffer>, private bed: Awaited<ReturnType<typeof createAmbience>>, private publish: (state: LiveState) => void, private journey?: ChakraJourneyRenderer, private segmentAudio?: ChakraSegmentAudio) {
-    this.narration.gain.value = timeline.session.narration ? .7 : 0; this.narration.connect(this.context.destination);
+    this.narration.gain.value = timeline.session.narration ? .7 : 0; this.narration.connect(this.bed.output.input);
     const schedule = timeline.session.mantraSchedule;
     if (segmentAudio) this.bed.guardChakra((clock, durations) => narrationOutsideChakra(timeline, this.elapsed(), clock, timeline.session.chakraCues, durations));
     if (schedule.mode === 'interval') this.timedMantras = new TimedClips(this.context, this.narration, schedule.recordings.map(id => buffers.get(id)!), schedule.interval, schedule.atStart, 1, false,
@@ -78,7 +85,7 @@ export class LiveRuntime {
     let journey: ChakraJourneyRenderer | undefined, segmentAudio: ChakraSegmentAudio | undefined;
     try {
       journey = session.chakraJourney.enabled || chakraBlocks.length ? await ChakraJourneyRenderer.load() : undefined;
-      segmentAudio = chakraBlocks.length ? await prepareChakraSegments(audioContext(), chakraBlocks, bed.chakraBudget) : undefined;
+      segmentAudio = chakraBlocks.length ? await prepareChakraSegments(audioContext(), chakraBlocks, bed.chakraBudget, bed.output.input) : undefined;
       return new LiveRuntime(canvas, timeline, library, buffers, bed, publish, journey, segmentAudio);
     }
     catch (error) { segmentAudio?.dispose(); journey?.dispose(); bed.dispose(); throw error; }
@@ -137,16 +144,33 @@ export class LiveRuntime {
     const ticket = ++this.transport;
     await this.context.resume();
     if (this.disposed || ticket !== this.transport) return;
-    if (this.finished) { this.beatInfoStartedAt = 0; this.engine?.dispose(); this.engine = undefined; this.transitionFrame = undefined; this.paintedBlock = undefined; this.visualPosition = 0; this.position = 0; this.finished = false; }
+    if (this.finished) { this.beatInfoStartedAt = 0; this.engine?.dispose(); this.engine = undefined; this.transitionFrame = undefined; this.backgroundFade = undefined; this.energy = 0; this.paintedBlock = undefined; this.visualPosition = 0; this.position = 0; this.finished = false; }
     this.visualStartedAt = this.context.currentTime;
-    this.startedAt = this.context.currentTime; this.playing = true; this.natural = false; this.lastFrame = 0;
+    this.startedAt = this.context.currentTime; this.playing = true; this.natural = false; this.fps = undefined; this.quality.resume();
+    const period = 1000 / 30;
+    let lastFrame = 0, nextFrame = 0, frames = 0, sampleStart = performance.now();
     this.syncAudio(true); this.schedule(); this.report();
     const tick = (now: number) => {
       if (!this.playing || this.disposed) return;
       try {
         this.advance();
         if (!this.playing) return;
-        if (now - this.lastFrame >= 1000 / 30) { this.draw(Math.min(.1, (now - this.lastFrame) / 1000 || 1 / 30)); this.lastFrame = now; }
+        // Preserve the 30 fps clock across late callbacks and skip missed slots.
+        if (now + 1 >= nextFrame) {
+          this.draw(lastFrame ? Math.min(.1, (now - lastFrame) / 1000) : 1 / 30);
+          lastFrame = now;
+          if (!nextFrame) nextFrame = now;
+          nextFrame += (Math.floor((now + 1 - nextFrame) / period) + 1) * period;
+          frames++;
+        }
+        if (now - sampleStart >= 2000) {
+          this.fps = Math.round(frames * 1000 / (now - sampleStart));
+          if (this.timeline.session.adaptive !== false) {
+            this.quality.sample(this.fps, !!(this.engine?.rotating || this.transitionFrame || this.backgroundFade));
+          }
+          frames = 0;
+          sampleStart = now;
+        }
         if (now - this.lastReport >= 200) { this.report(); this.lastReport = now; }
         this.raf = requestAnimationFrame(tick);
       } catch (error) { this.pause(); this.report('error', error instanceof Error ? error.message : String(error)); }
@@ -173,7 +197,7 @@ export class LiveRuntime {
     if (command.type === 'toggle') return this.playing ? this.pause() : this.play();
     if (command.type === 'pause' || command.type === 'natural') return this.pause();
     if (command.type === 'restart') {
-      const running = this.playing; this.pause(); this.beatInfoStartedAt = 0; this.engine?.dispose(); this.engine = undefined; this.transitionFrame = undefined; this.paintedBlock = undefined; this.visualPosition = 0; this.position = 0; this.finished = false; this.draw(); this.report('ready');
+      const running = this.playing; this.pause(); this.beatInfoStartedAt = 0; this.engine?.dispose(); this.engine = undefined; this.transitionFrame = undefined; this.backgroundFade = undefined; this.energy = 0; this.paintedBlock = undefined; this.visualPosition = 0; this.position = 0; this.finished = false; this.draw(); this.report('ready');
       if (running) await this.play();
       return;
     }
@@ -198,6 +222,7 @@ export class LiveRuntime {
   private draw(delta = 1 / 30) {
     const block = this.timeline.session.blocks[momentAt(this.timeline, this.time()).block];
     if (this.paintedBlock && this.paintedBlock.id !== block.id) {
+      this.backgroundFade = undefined;
       if (this.playing && (this.paintedBlock.kind === 'chakra' || block.kind === 'chakra')) {
         this.transitionFrame = document.createElement('canvas');
         this.transitionFrame.width = this.canvas.width; this.transitionFrame.height = this.canvas.height;
@@ -217,17 +242,27 @@ export class LiveRuntime {
   private paint(delta: number) {
     const segment = queuedChakra(this.timeline, this.time());
     if (this.journey && segment) {
-      this.engine?.dispose(); this.engine = undefined;
-      this.journey.draw(this.canvas, segment.time, chakraBlockSession(this.timeline.session, segment.block), this.playing, id => this.segmentAudio!.duration(segment.block, id), this.finished);
+      this.engine?.dispose(); this.engine = undefined; this.backgroundFade = undefined;
+      this.journey.draw(this.canvas, segment.time, chakraBlockSession(this.timeline.session, segment.block), this.playing, id => this.segmentAudio!.duration(segment.block, id), this.finished, this.quality.scale);
       return;
     }
     if (this.journey && this.timeline.session.chakraJourney.enabled) {
-      this.journey.draw(this.canvas, this.finished && this.timeline.session.chakraJourney.mode === 'guided' ? 1199.999 : this.visualTime(), this.timeline.session, this.playing, id => this.bed.chakraDuration(id), this.finished);
+      this.journey.draw(this.canvas, this.finished && this.timeline.session.chakraJourney.mode === 'guided' ? 1199.999 : this.visualTime(), this.timeline.session, this.playing, id => this.bed.chakraDuration(id), this.finished, this.quality.scale);
       return;
     }
     const time = this.time(), span = momentAt(this.timeline, time), block = this.timeline.session.blocks[span.block];
     const story = queuedStory(this.timeline.session, span, time, this.library);
     const visual = this.timeline.session.settings.rotation.enabled ? this.timeline.session.settings.visual : block.visual;
+    if (this.playing && this.engine && (this.visual !== visual || this.appliedScale !== this.quality.scale)) {
+      // Retain only the outgoing pixels. A queue change never needs another
+      // running WebGL context, and the new captions are drawn above the fade.
+      const frame = document.createElement('canvas');
+      frame.width = this.canvas.width;
+      frame.height = this.canvas.height;
+      frame.getContext('2d')!.drawImage(this.engine.output, 0, 0);
+      this.backgroundFade = { frame, start: this.visualTime(), duration: this.visual === visual ? .35 : 1.2, from: this.visual };
+    }
+    this.appliedScale = this.quality.scale;
     if (this.visual !== visual || !this.engine) {
       this.engine?.dispose(); this.visual = visual;
       const placeholder: Recording = { id: 'live', title: this.timeline.session.name, subtitle: '', category: 'LIVE', fileName: '', timing: 'timed', cues: [] };
@@ -236,8 +271,33 @@ export class LiveRuntime {
     const left = new Uint8Array(1024), right = new Uint8Array(1024);
     this.bed.left.getByteTimeDomainData(left); this.bed.right.getByteTimeDomainData(right);
     const power = (channel: Uint8Array) => channel.reduce((sum, value) => sum + (value - 128) ** 2, 0);
-    const base = this.engine.render(time, null, { drawText: false, story: story ?? undefined, visualTime: this.visualTime(), delta, levels: { timeByteArray: power(left) >= power(right) ? left : right, timeByteArrayL: left, timeByteArrayR: right } });
-    this.canvas.getContext('2d', { alpha: false })!.drawImage(base, 0, 0);
+    const leftPower = power(left), rightPower = power(right);
+    const waveform = leftPower >= rightPower ? left : right;
+    const response = this.timeline.session.settings.visualDesign?.response ?? .65;
+    const target = Math.min(1, Math.sqrt(Math.max(leftPower, rightPower) / waveform.length) * response / 28);
+    if (this.playing) this.energy += (target - this.energy) * (1 - Math.exp(-delta * 4));
+    const flow = this.timeline.session.transition !== 'dissolve' && this.timeline.session.settings.visualDesign?.movement !== 0;
+    const base = this.engine.render(time, null, {
+      drawText: false, story: story ?? undefined, visualTime: this.visualTime(), delta,
+      levels: { timeByteArray: waveform, timeByteArrayL: left, timeByteArrayR: right },
+      live: { scale: this.appliedScale, flow, energy: this.energy },
+    });
+    const ctx = this.canvas.getContext('2d', { alpha: false })!;
+    const fade = this.backgroundFade;
+    if (fade) {
+      const p = Math.min(1, Math.max(0, (this.visualTime() - fade.start) / fade.duration));
+      const blend = p * p * (3 - 2 * p);
+      if (flow && fade.from !== visual) {
+        blendVisuals(ctx, fade.frame, base, blend, this.energy,
+          ...transitionColors(fade.from, visual, restoreVisualDesign(this.timeline.session.settings.visualDesign)));
+      } else {
+        ctx.drawImage(fade.frame, 0, 0);
+        ctx.globalAlpha = blend;
+        ctx.drawImage(base, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+      if (p === 1) this.backgroundFade = undefined;
+    } else ctx.drawImage(base, 0, 0);
     const recording = (block.kind === 'mantra' || block.kind === 'story') ? this.library.find(r => r.id === block.recordingId) : null;
     let timed;
     if (this.timedMantras && this.playing && this.timeline.session.narration) {
@@ -256,11 +316,12 @@ export class LiveRuntime {
     const segment = queuedChakra(this.timeline, time);
     const journey = segment ? chakraJourneyMoment(segment.time, segment.block.tones.interval, segment.block.journey) : this.timeline.session.chakraJourney.enabled ? chakraJourneyMoment(this.visualTime(), this.timeline.session.chakraCues.interval, this.timeline.session.chakraJourney) : null;
     const ambient = this.timeline.session.blocks[span.block].kind === 'ambient';
-    this.publish({ chakra: journey?.id, chakraStep: journey?.step, ...this.bed.state(this.visualTime()), ...(segment ? { chakraNextIn: journey!.remaining } : {}), mantraNextIn: this.timedMantras && !segment ? this.timeline.session.mantraSchedule.interval - this.visualTime() % this.timeline.session.mantraSchedule.interval : 0, controlRevision: this.controlRevision, status: status ?? (this.finished ? 'finished' : this.playing ? 'playing' : 'paused'), time: this.finished ? this.timeline.duration : time, duration: this.timeline.duration, block: span.block, title: this.timeline.titles[span.block], phase: journey ? (this.finished ? 'Ritual complete' : journey.stage !== 'chakra' ? journey.stage === 'opening' ? 'Settle in' : journey.stage === 'integration' ? 'Whole-body awareness' : 'Return gently' : this.playing ? CHAKRAS[journey.index].title : 'Paused · ' + CHAKRAS[journey.index].title) : this.natural ? (ambient ? 'Paused' : 'Breathe naturally') : PHASE_LABELS[span.phase], countdown: this.playing && !ambient ? Math.max(1, Math.ceil(segment ? journey!.remaining : span.end - time)) : 0, cycle: span.cycle, pendingNext: !!this.pending, narration: this.timeline.session.narration, beatInfo: this.timeline.session.beatInfo, ambientLevel: this.timeline.session.ambientLevel, message: message ?? (this.pending ? 'Next queued: finishing the current repetition, breathing cycle or chakra section.' : this.playing ? 'Session running · clean output ready to capture.' : this.finished ? 'Session complete.' : segment ? 'Chakra practice paused. Resume continues from the same point.' : ambient ? 'Relaxation paused. Resume to continue the soundscape.' : 'Breathe naturally. Resume starts breathing cycles with an inhale.'), loopCount: Math.floor(this.elapsed() / this.timeline.duration) });
+    const visualStatus = this.transitionFrame || this.backgroundFade ? 'Blending visuals' : this.engine?.rotationStatus;
+    this.publish({ renderScale: this.quality.scale, visualStatus, fps: this.fps, peaks: this.playing ? this.bed.output.meters() : [-90, -90], chakra: journey?.id, chakraStep: journey?.step, ...this.bed.state(this.visualTime()), ...(segment ? { chakraNextIn: journey!.remaining } : {}), mantraNextIn: this.timedMantras && !segment ? this.timeline.session.mantraSchedule.interval - this.visualTime() % this.timeline.session.mantraSchedule.interval : 0, controlRevision: this.controlRevision, status: status ?? (this.finished ? 'finished' : this.playing ? 'playing' : 'paused'), time: this.finished ? this.timeline.duration : time, duration: this.timeline.duration, block: span.block, title: this.timeline.titles[span.block], phase: journey ? (this.finished ? 'Ritual complete' : journey.stage !== 'chakra' ? journey.stage === 'opening' ? 'Settle in' : journey.stage === 'integration' ? 'Whole-body awareness' : 'Return gently' : this.playing ? CHAKRAS[journey.index].title : 'Paused · ' + CHAKRAS[journey.index].title) : this.natural ? (ambient ? 'Paused' : 'Breathe naturally') : PHASE_LABELS[span.phase], countdown: this.playing && !ambient ? Math.max(1, Math.ceil(segment ? journey!.remaining : span.end - time)) : 0, cycle: span.cycle, pendingNext: !!this.pending, narration: this.timeline.session.narration, beatInfo: this.timeline.session.beatInfo, ambientLevel: this.timeline.session.ambientLevel, message: message ?? (this.pending ? 'Next queued: finishing the current repetition, breathing cycle or chakra section.' : this.playing ? 'Session running · clean output ready to capture.' : this.finished ? 'Session complete.' : segment ? 'Chakra practice paused. Resume continues from the same point.' : ambient ? 'Relaxation paused. Resume to continue the soundscape.' : 'Breathe naturally. Resume starts breathing cycles with an inhale.'), loopCount: Math.floor(this.elapsed() / this.timeline.duration) });
   }
   dispose() {
     this.transport++;
     this.disposed = true; this.playing = false; cancelAnimationFrame(this.raf); clearInterval(this.timer);
-    this.stopVoices(); this.segmentAudio?.dispose(); this.bed.dispose(); this.narration.disconnect(); this.engine?.dispose(); this.journey?.dispose(); this.buffers.clear(); this.transitionFrame = undefined;
+    this.stopVoices(); this.segmentAudio?.dispose(); this.bed.dispose(); this.narration.disconnect(); this.engine?.dispose(); this.journey?.dispose(); this.backgroundFade = undefined; this.buffers.clear(); this.transitionFrame = undefined;
   }
 }

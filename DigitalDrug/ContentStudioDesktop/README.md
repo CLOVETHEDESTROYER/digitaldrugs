@@ -1,5 +1,7 @@
 # ZenWave Studio · Mac and Windows
 
+[Read the operator guide](ZenWave-Studio-Guide.md)
+
 A shared offline desktop studio for macOS and Windows, built alongside the original Swift app in `../ContentStudio`. It includes recording exports, Shorts Studio and hosted LIVE sessions. The two studios have separate release channels and settings; the shared studio does not yet have full feature parity with the Swift studio. See the [immersive library guide](docs/immersive-library.md) for current visual controls and verification scope.
 
 ### Cinematic light
@@ -18,7 +20,7 @@ Open a preset and select **Create scene timeline** under the preview. The studio
 
 ### Radiant chakra figure
 
-In **Live sessions**, open Chakra Journey or add a **+ Chakra** queue segment. Choose **Chakra figure → Radiant · unfolding lotuses** for the seated figure with breathing motion, colored petals, traveling light and ripples on each tone. **Animation strength** adjusts motion. The guided ritual observes the tone entry delay and illuminates all seven centers during integration. **Classic** restores the labeled artwork.
+In **Live sessions**, open Chakra Journey or add a **+ Chakra** queue segment. Choose **Chakra figure → Radiant · flowing light and lotuses** for the seated figure with breathing motion, colored petals, traveling light and ripples on each tone. **Animation strength** adjusts motion. The guided ritual observes the tone entry delay and illuminates all seven centers during integration. **Classic** restores the labeled artwork.
 
 In **Shorts studio**, the **7 Chakra Bija Sounds** and **7 Chakra Breath Challenge** presets offer Radiant and their original Classic designs. Create a timeline for synchronized backgrounds. Changing duration keeps unmodified chakra boundaries aligned with the tones. Manually retimed scenes retain their absolute start times.
 
@@ -56,7 +58,7 @@ For interface development, run `npm run dev` and open the local URL. That browse
 ## Make a video
 
 1. Choose a recording. Search covers titles and subtitles.
-2. Choose from 39 visuals, including four Cinematic light scenes, eight Immersive journeys, six sacred geometry scenes, eight ZenWave showcase effects, four space journeys, six MilkDrop classics, two Three.js story scenes and the dimensional ZenWave brand model. The same catalog is available in recording preview, MP4 export, each LIVE block and automatic rotation. See the [narrated story and LIVE implementation plan](docs/story-live-plan.md).
+2. Choose from 42 visuals, including seven Cinematic light scenes, eight Immersive journeys, six sacred geometry scenes, eight ZenWave showcase effects, four space journeys, six MilkDrop classics, two Three.js story scenes and the dimensional ZenWave brand model. The same catalog is available in recording preview, MP4 export, each LIVE block and automatic rotation. See the [narrated story and LIVE implementation plan](docs/story-live-plan.md).
 3. Optionally add Delta (100/103 Hz), Theta (200/207 Hz), or Alpha (400/410 Hz) stereo tones and one of seven nature sounds. Levels share a background gain budget; narration is kept separate from motion analysis.
 4. Play, pause, or seek the preview. Enable captions and the wordmark as needed. Morning/evening captions are estimates and are identified in the interface.
 5. Choose portrait, square, or landscape; 720p or 1080p; and the full recording or its first 10/30 seconds.

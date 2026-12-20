@@ -86,6 +86,7 @@ export type BreathVisualId = 'sun-vessel' | 'lungs' | 'orb';
 
 export type ShortProject = {
   visualDesign?: VisualDesign;
+  autoLevel?: boolean;
   sceneTimeline?: SceneTimeline;
   chakraFigure?: 'radiant' | 'spine';
   quantum?: QuantumSettings;
@@ -165,7 +166,7 @@ export const SHORT_PRESETS: ShortProject[] = [
     captions: true,
     branding: true,
     handle: '@zenwave',
-    safeZone: 'off',
+    safeZone: 'tiktok',
     beat: 'theta',
     beatLevel: 0.05,
     nature: '',
@@ -215,7 +216,7 @@ export const SHORT_PRESETS: ShortProject[] = [
     captions: true,
     branding: true,
     handle: '@zenwave',
-    safeZone: 'off',
+    safeZone: 'tiktok',
     beat: 'theta',
     beatLevel: 0.05,
     nature: 'forest',
@@ -264,7 +265,7 @@ export const SHORT_PRESETS: ShortProject[] = [
     captions: true,
     branding: true,
     handle: '@zenwave',
-    safeZone: 'off',
+    safeZone: 'tiktok',
     beat: 'alpha',
     beatLevel: 0.05,
     nature: 'ocean',
@@ -1058,6 +1059,7 @@ export function restoreShortProject(input: unknown): ShortProject {
   const base = cloneShortPreset(SHORT_PRESETS[0].id);
   if (!input || typeof input !== 'object') return base;
   const v = input as Record<string, unknown>;
+  base.autoLevel = v.autoLevel !== false;
   base.sceneTimeline = restoreTimeline(v.sceneTimeline);
   base.chakraFigure = v.chakraFigure === 'radiant' ? 'radiant' : 'spine';
   if (v.visualDesign !== undefined) base.visualDesign = restoreVisualDesign(v.visualDesign);
