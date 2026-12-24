@@ -210,7 +210,7 @@ export class ShortsRenderer {
       renderBreathTimer(ctx, w, h, time, level, project, bg);
     } else if (project.template === 'explainer') {
       if (this.parsed.script !== project.script) this.parsed = { script: project.script, scenes: parseExplainerScript(project.script) };
-      const scenes = this.parsed.scenes;
+      const scenes = audio?.sync?.scenes ?? this.parsed.scenes;
       this.explainerLayer.render(ctx, w, h, time, level, project, scenes, audio?.duration ?? explainerTotal(scenes), background);
     } else if (recording) {
       this.sacredLayer.render(ctx, w, h, time, audio, recording, project, background);

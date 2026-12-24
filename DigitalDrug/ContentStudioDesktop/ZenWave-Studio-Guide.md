@@ -1,4 +1,4 @@
-# ZenWave Studio 0.10.0
+# ZenWave Studio 0.11.0
 
 Choose **Recordings** to build a video around an existing narration, **Shorts studio** for a timed social video, or **Live sessions** for continuous output. The desktop app renders videos locally. You choose when and where to publish them.
 
@@ -11,7 +11,7 @@ Save your session, finish exports and pause LIVE before installing. Keep the old
 - **Apple Silicon Mac** — Use the same in-app steps or download `ZenWave-Studio-Mac-arm64.zip`. Check About This Mac for the processor.
 - **Original ZenWave Content Studio** — This older Mac app has a separate updater. Update it to 0.18.1, then use **App Updates → Install & open ZenWave Studio**. Keep the original app for its history and projects.
 
-Get packages from the [official release](https://github.com/CLOVETHEDESTROYER/digitaldrugs/releases/tag/zenwave-studio-v0.10.0). Check the version in Updates after restarting. Each computer has its own library and settings. Copy session files and any locally imported source material separately when switching computers.
+Get packages from the [official release](https://github.com/CLOVETHEDESTROYER/digitaldrugs/releases/tag/zenwave-studio-v0.11.0). Check the version in Updates after restarting. Each computer has its own library and settings. Copy session files and any locally imported source material separately when switching computers.
 
 ## Run a TikTok LIVE on Windows
 
@@ -39,6 +39,26 @@ To mix chakra practice with other content, add **+ Chakra** in the queue. Set th
 5. Leave **Balance voice and output** enabled for automatic leveling. LUFS describes overall loudness. The sample peak shows the highest digital sample before encoding. Listen to the finished file for voice clarity and abrupt level changes.
 6. Choose automatic encoding to try VideoToolbox on Mac or NVENC on Windows. If the hardware probe fails, the studio uses CPU encoding. Select CPU explicitly if an export fails during encoding.
 7. Export the MP4 to a local folder. Use **Show video** to review it. Check the accompanying post text before publishing. Use **Add to queue** to prepare variants, and review each one before posting.
+
+### Illustrated reels and narration
+
+In **Shorts studio → Illustrated reels**, select **Illustrated story** for automatic artwork or choose one of the six fixed styles. Each sample starts a new project. Save your current work first. Use **Illustration style** under **Scene script** to keep your words when changing looks.
+
+Keep the first style comment. Start each scene with a heading, duration and transition, then put the spoken words below it. For example
+
+```
+// reel: auto
+> Candle | 5s | fade
+A small light can fill a quiet room.
+> Key | 5s | fade
+You already hold the key.
+> Door | 5s | fade
+What will you open today?
+```
+
+The automatic style recognizes English words including candle, key, door, letter, hourglass, water, moon and lantern. It uses Ripple Body when there is no match. The final scene can contain a call to action.
+
+Select **Narration audio**. Matching word timestamps drive highlights, scene boundaries and chimes. With matching caption cues, the studio estimates word timing within each cue. Otherwise it estimates timing from voice activity. That estimate cannot verify the spoken words. Check the timing status and preview the whole reel before export. Without narration, the script sets the pace.
 
 ### Repeatable workflow for Dots or Muse
 

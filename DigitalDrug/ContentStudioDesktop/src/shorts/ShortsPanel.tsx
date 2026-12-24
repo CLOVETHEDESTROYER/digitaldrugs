@@ -1,3 +1,4 @@
+import { looks, reelScript, reelLook, styledScript, type Look } from './explainer/reels';
 import { CINEMATIC_VISUALS, ENVIRONMENTS, restoreVisualDesign } from '../core/visualDesign';
 import { loadChakraFigure } from '../core/chakraFigure';
 import { retimeChakraScenes } from './sceneCues';
@@ -315,7 +316,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     project.breathCycles,
     project.template === 'sacred-short' ? recording?.id ?? '' : '',
     isQuantum ? [project.quantum?.presetId, project.quantum?.customDigits, project.quantum?.intention, project.quantum?.voice, project.narrationId].join('/') : '',
-    isExplainer ? [project.narrationId, project.sceneChimes, scenes.map(s => s.start.toFixed(2)).join(','), explainerTotal(scenes).toFixed(2)].join('/') : '',
+    isExplainer ? [project.narrationId ? project.script : "", project.narrationId, project.sceneChimes, scenes.map(s => s.start.toFixed(2)).join(','), explainerTotal(scenes).toFixed(2)].join('/') : '',
     recordings.length,
   ].join('|');
   const loadingAudio = preparedAudioKey !== audioKey;
@@ -742,6 +743,20 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
             </div>
           )}
 
+          <section className="quantum-section" aria-label="Illustrated reels">
+            <h2>Illustrated reels</h2>
+            <p className="muted">Start a new sample, or change the look under Scene script to keep your words.</p>
+            <div className="shorts-remix-bar">{(Object.keys(looks) as Look[]).map(key =>
+              <button type="button" key={key} disabled={exporting} onClick={() => {
+                stopPlayback();
+                const [title,hookText]=looks[key];
+                setProject({...optimizedPreset(cloneShortPreset('frequency-explainer')), id:crypto.randomUUID(),
+                  title,hookText,subtitle:'Illustrated reel',script:reelScript(key),fps:30,safeZone:'reels',
+                  duration:key==='hours'?12:key==='gates'?20:15,ctaText:'',ctaSubtext:'',sceneChimes:false});
+                setExported(false);
+                setStatus('Edit scene headings and captions in Scene script');
+              }}>{looks[key][0]}</button>)}</div>
+          </section>
           <section className="quantum-section" aria-label="Quantum Codes">
             <h2>Quantum Codes</h2>
             <button type="button" className="sacred-playlist-button" disabled={exporting || importingQuantumVoice}
@@ -775,6 +790,14 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
           {isExplainer && (
             <div className="explainer-editor">
               <h2>Scene script</h2>
+              {!historical && <label className="live-field">Illustration style
+                <select aria-label="Illustration style" disabled={exporting} value={reelLook(project.script) ?? ''}
+                  onChange={e=>update('script',styledScript(project.script,e.target.value as Look | ''))}>
+                  <option value="">Classic explainer</option>
+                  {Object.entries(looks).map(([id,[title]])=><option key={id} value={id}>{title}</option>)}
+                </select>
+              </label>}
+              {!historical && reelLook(project.script) && <p className="muted">Each &gt; line sets a heading, seconds and transition. {audioRef.current?.sync?.mode ?? 'Script timing'} · Narration sets scene lengths. Use the final scene for your call to action.</p>}
               <label className="live-field">
                 <span>Narration audio</span>
                 <select aria-label="Narration audio" disabled={exporting} value={project.narrationId} onChange={e => update('narrationId', e.target.value)}>
@@ -801,7 +824,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 onClick={() => {
                   if (!narration) return;
                   const script = generateScriptFromCues(narration.cues, narration.title);
-                  if (script) setProject(previous => ({ ...previous, script, historicalSource: undefined }));
+                  if (script) setProject(previous => ({ ...previous, script: styledScript(script,reelLook(previous.script) ?? ''), historicalSource: undefined }));
                 }}
               >
                 Build scenes from narration captions
@@ -820,11 +843,11 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 />
               </label>
               <ol className="explainer-scenes" aria-label="Scenes">
-                {scenes.map(scene => (
+                {(audioRef.current?.sync?.scenes ?? scenes).map(scene => (
                   <li key={scene.index}>
-                    <button type="button" disabled={exporting} onClick={() => seek(scene.start + 0.7)}>
-                      <strong>{scene.index + 1} · {PROP_LIBRARY.find(p => p.id === scene.prop)?.title}</strong>
-                      <small>{formatTime(scene.start)} · {scene.duration}s · {scene.backdrop} · {scene.transition}</small>
+                    <button type="button" disabled={exporting} onClick={() => seek(scene.start + Math.min(.7,scene.duration/2))}>
+                      <strong>{scene.index + 1} · {reelLook(project.script) ? scene.note || 'Illustration' : PROP_LIBRARY.find(p => p.id === scene.prop)?.title}</strong>
+                      <small>{formatTime(scene.start)} · {Number(scene.duration.toFixed(2))}s · {scene.backdrop} · {scene.transition}</small>
                     </button>
                   </li>
                 ))}

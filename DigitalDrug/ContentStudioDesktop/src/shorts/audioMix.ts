@@ -1,3 +1,5 @@
+import { syncReel } from './explainer/sync.ts';
+import { reelLook } from './explainer/reels.ts';
 import { masterShort, narrationGain } from './mastering.ts';
 import { audioContext, decode, prepareAudio, type PreparedAudio } from '../core/audio.ts';
 import { NATURE, type Recording, type Settings } from '../core/model.ts';
@@ -42,7 +44,12 @@ async function prepareExplainerAudio(project: ShortProject, recordings: Recordin
   const starts = scenes.map(s => s.start);
   const narration = project.narrationId ? recordings.find(r => r.id === project.narrationId) : undefined;
   if (narration) {
-    const prepared = await prepareAudio(narration, recordingSettings(project, project.visualId, 'full'), project.autoLevel === false ? undefined : narrationGain);
+    let sync: ReturnType<typeof syncReel> | undefined;
+    const prepared = await prepareAudio(narration, recordingSettings(project, project.visualId, 'full'), channels => {
+      if (!project.historicalSource && reelLook(project.script)) sync = syncReel(scenes,narration,channels,audioContext().sampleRate);
+      return project.autoLevel === false ? 1 : narrationGain(channels);
+    });
+    const cueStarts = sync ? sync.scenes.map(scene=>scene.start) : starts;
     if (project.customToneHz > 0) {
       const droneGain = project.chakraToneLevel * 0.32;
       addHarmonicDrone(prepared.full, prepared.rate, project.customToneHz, droneGain);
@@ -50,10 +57,10 @@ async function prepareExplainerAudio(project: ShortProject, recordings: Recordin
     }
     if (project.sceneChimes) {
       const gain = project.chakraToneLevel * 0.35;
-      addSceneChimes(prepared.full, prepared.rate, starts, gain);
-      addSceneChimes(prepared.background, prepared.rate, starts, gain);
+      addSceneChimes(prepared.full, prepared.rate, cueStarts, gain);
+      addSceneChimes(prepared.background, prepared.rate, cueStarts, gain);
     }
-    return withPlayback(project, true, prepared);
+    return {...withPlayback(project, true, prepared),sync};
   }
   const natureSpec = NATURE.find(n => n.id === project.nature);
   const natureBuf = natureSpec?.file && project.natureLevel > 0 ? await decode('Nature', natureSpec.file) : null;
@@ -61,7 +68,7 @@ async function prepareExplainerAudio(project: ShortProject, recordings: Recordin
   return withPlayback(project, false, synthesizeExplainerBed(project, 44100, toPcm(natureBuf), starts, duration));
 }
 
-export type ShortPreparedAudio = PreparedAudio & { levels: ReturnType<typeof masterShort>; quantum?: QuantumTimeline };
+export type ShortPreparedAudio = PreparedAudio & { sync?: ReturnType<typeof syncReel>; levels: ReturnType<typeof masterShort>; quantum?: QuantumTimeline };
 
 async function prepareQuantumAudio(project: ShortProject, recordings: Recording[]): Promise<ShortPreparedAudio> {
   const settings = project.quantum ?? defaultQuantum();

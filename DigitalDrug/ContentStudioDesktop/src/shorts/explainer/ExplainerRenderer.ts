@@ -1,3 +1,4 @@
+import { drawReel, reelLook, reelText, type Look } from './reels.ts';
 import { BRAND_THEMES, drawShortsBrand, type BrandTheme } from '../brandTheme.ts';
 import { GATEWAY_CREDIT } from '../quantum.ts';
 import type { ShortProject } from '../model.ts';
@@ -60,11 +61,12 @@ export class ExplainerLayer {
     }
   }
 
-  private drawScene(ctx: CanvasRenderingContext2D, scene: ExplainerScene, local: number, w: number, h: number, time: number, level: number, theme: BrandTheme, hooked: boolean, backdrop?: HTMLCanvasElement) {
+  private drawScene(ctx: CanvasRenderingContext2D, scene: ExplainerScene, local: number, w: number, h: number, time: number, level: number, theme: BrandTheme, hooked: boolean, backdrop?: HTMLCanvasElement, look?: Look) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.shadowColor = 'transparent';
+    if (look) return drawReel(ctx,look,scene,w,h,time,level,backdrop);
     ctx.drawImage(backdropCanvas(scene.backdrop, w, h), 0, 0);
     if (backdrop) {
       ctx.globalAlpha = .34;
@@ -100,18 +102,21 @@ export class ExplainerLayer {
     this.ensure(w, h);
     const { index, local } = sceneAt(scenes, time);
     const scene = scenes[index];
+    const look = project.historicalSource ? undefined : reelLook(project.script);
     const hooked = index === 0 && !!project.hookText.trim();
-    if (index > 0 && scene.transition !== 'cut' && local < TRANSITION_SECONDS) {
+    const fadeSeconds = Math.min(TRANSITION_SECONDS,scene.duration/2);
+    if (index > 0 && scene.transition !== 'cut' && local < fadeSeconds) {
       const prev = scenes[index - 1];
-      this.drawScene(this.actx, prev, time - prev.start, w, h, time, level, theme, false, backdrop);
-      this.drawScene(this.bctx, scene, local, w, h, time, level, theme, hooked, backdrop);
-      composite(ctx, this.a, this.b, scene.transition, easeInOutCubic(local / TRANSITION_SECONDS), w, h, theme);
+      this.drawScene(this.actx, prev, time - prev.start, w, h, time, level, theme, false, backdrop, look);
+      this.drawScene(this.bctx, scene, local, w, h, time, level, theme, hooked, backdrop, look);
+      composite(ctx, this.a, this.b, scene.transition, easeInOutCubic(local / fadeSeconds), w, h, theme);
     } else {
-      this.drawScene(ctx, scene, local, w, h, time, level, theme, hooked, backdrop);
+      this.drawScene(ctx, scene, local, w, h, time, level, theme, hooked, backdrop, look);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
 
+    if (look) return reelText(ctx,look,scene,w,h,time,project,total);
     const s = Math.min(w / 1080, h / 1920);
     ctx.fillStyle = 'rgba(255,255,255,0.14)';
     ctx.fillRect(w * 0.06, h * 0.018, w * 0.88, 5 * s);
