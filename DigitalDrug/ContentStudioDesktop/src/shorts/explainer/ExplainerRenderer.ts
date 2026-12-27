@@ -1,3 +1,10 @@
+import {delivery} from './voice';
+import type {SpokenScene} from './sync';
+import {expression} from './emotion';
+import {drawRig,natural} from './acting';
+import {planePose,getLayers,drawPlane} from './depth';
+import {atmosphere,sceneEffect,type Cinema} from './cinema';
+import { frameKey } from '../storyArt';
 import { drawReel, reelLook, reelText, type Look } from './reels.ts';
 import { BRAND_THEMES, drawShortsBrand, type BrandTheme } from '../brandTheme.ts';
 import { GATEWAY_CREDIT } from '../quantum.ts';
@@ -61,12 +68,59 @@ export class ExplainerLayer {
     }
   }
 
-  private drawScene(ctx: CanvasRenderingContext2D, scene: ExplainerScene, local: number, w: number, h: number, time: number, level: number, theme: BrandTheme, hooked: boolean, backdrop?: HTMLCanvasElement, look?: Look) {
+  private drawScene(ctx: CanvasRenderingContext2D, scene: SpokenScene, local: number, w: number, h: number, time: number, level: number, theme: BrandTheme, hooked: boolean, backdrop?: HTMLCanvasElement, look?: Look, art?: HTMLImageElement, cinema?:Cinema, previous?:ExplainerScene) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.shadowColor = 'transparent';
-    if (look) return drawReel(ctx,look,scene,w,h,time,level,backdrop);
+    if (look) {
+      const progress = Math.max(0,Math.min(1,local/scene.duration));
+      const shot = cinema?.shots[scene.index];
+      const camera = shot?.camera ?? cinema?.camera ?? 'still';
+      const pose = (plane:-1|0|1)=>{
+        const target=planePose(camera,scene.index,progress,cinema?.movement??0,cinema?.depth??0,plane);
+        if(!previous||!cinema)return target;
+        const from=planePose(cinema.shots[previous.index]?.camera??cinema.camera,previous.index,1,cinema.movement,cinema.depth,plane);
+        const blend=easeInOutCubic(local/Math.min(TRANSITION_SECONDS,scene.duration/2));
+        return {x:from.x+(target.x-from.x)*blend,y:from.y+(target.y-from.y)*blend,zoom:from.zoom+(target.zoom-from.zoom)*blend};
+      };
+      const base=cinema?cinema.acting??natural:undefined;
+      const acting=base&&scene.voice?{...base,voice:delivery(scene,time)}:base;
+      const face=expression(scene,time,shot?.mood??cinema?.mood??"neutral");
+      const prepared = art && cinema ? getLayers(art) : undefined;
+      const animate=prepared?.rig && acting && ((acting.lips&&acting.voice&&prepared.rig.mouth)|| (acting.strength && (prepared.rig.poses||acting.head||acting.blinking||acting.breathing||(acting.preparedWind&&(acting.hair||acting.cloth)))));
+      const layers=cinema?.depth||animate?prepared:undefined;
+      if (layers) {
+        drawPlane(ctx,layers.background,pose(-1),w,h);
+        if(layers.rig&&acting&&animate)drawRig(ctx,layers.rig,pose(0),w,h,time,acting,face);
+        else drawPlane(ctx,layers.subject,pose(0),w,h);
+        if(layers.foreground)drawPlane(ctx,layers.foreground,pose(1),w,h);
+      } else if (art) {
+        const zoom = 1+.065*(scene.index%2 ? 1-progress : progress);
+        drawPlane(ctx,art,cinema?pose(0):{zoom,x:(1-zoom)/2,y:(1-zoom)/2},w,h);
+      } else if (cinema?.depth) {
+        drawReel(ctx,look,scene,w,h,time,level,backdrop,{far:pose(-1),subject:pose(0),near:pose(1)},acting,face);
+      } else {
+        ctx.save();
+        if(cinema){
+          const p=pose(0);
+          ctx.translate(w*p.x,h*p.y);ctx.scale(p.zoom,p.zoom);
+        }
+        drawReel(ctx,look,scene,w,h,time,level,backdrop,undefined,acting,face);
+        ctx.restore();
+      }
+      if (cinema) {
+        const effect=shot?.effect ?? cinema.effect;
+        atmosphere(ctx,effect==='auto'?sceneEffect(scene):effect,time,w,h,cinema.intensity);
+      }
+      if (art) {
+        const shade=ctx.createLinearGradient(0,0,0,h);
+        shade.addColorStop(0,'#070717dd'); shade.addColorStop(.4,'#07071700');
+        shade.addColorStop(.58,'#07071711'); shade.addColorStop(.78,'#070717cc'); shade.addColorStop(1,'#070717ee');
+        ctx.fillStyle=shade; ctx.fillRect(0,0,w,h);
+      }
+      return;
+    }
     ctx.drawImage(backdropCanvas(scene.backdrop, w, h), 0, 0);
     if (backdrop) {
       ctx.globalAlpha = .34;
@@ -92,7 +146,7 @@ export class ExplainerLayer {
     }
   }
 
-  render(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, level: number, project: ShortProject, scenes: ExplainerScene[], total: number, backdrop?: HTMLCanvasElement) {
+  render(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, level: number, project: ShortProject, scenes: ExplainerScene[], total: number, backdrop?: HTMLCanvasElement, frames?: Map<string,HTMLImageElement>) {
     const theme = BRAND_THEMES[project.theme];
     if (!scenes.length) {
       ctx.fillStyle = '#141312'; ctx.fillRect(0, 0, w, h);
@@ -103,15 +157,21 @@ export class ExplainerLayer {
     const { index, local } = sceneAt(scenes, time);
     const scene = scenes[index];
     const look = project.historicalSource ? undefined : reelLook(project.script);
+    const motion=project.cinema?.enabled?project.cinema:undefined;
     const hooked = index === 0 && !!project.hookText.trim();
     const fadeSeconds = Math.min(TRANSITION_SECONDS,scene.duration/2);
-    if (index > 0 && scene.transition !== 'cut' && local < fadeSeconds) {
+    // Keep one speaking face on screen during fades between shots of the same portrait.
+    const continuous=index>0 && look==='storyteller' && scene.transition==='fade' && local<fadeSeconds &&
+      !frames?.has(frameKey(scene,project.shape)) && !frames?.has(frameKey(scenes[index-1],project.shape));
+    if(continuous){
+      this.drawScene(ctx,scene,local,w,h,time,level,theme,hooked,backdrop,look,undefined,motion,scenes[index-1]);
+    } else if (index > 0 && scene.transition !== 'cut' && local < fadeSeconds) {
       const prev = scenes[index - 1];
-      this.drawScene(this.actx, prev, time - prev.start, w, h, time, level, theme, false, backdrop, look);
-      this.drawScene(this.bctx, scene, local, w, h, time, level, theme, hooked, backdrop, look);
+      this.drawScene(this.actx, prev, time - prev.start, w, h, time, level, theme, false, backdrop, look, frames?.get(frameKey(prev,project.shape)),motion);
+      this.drawScene(this.bctx, scene, local, w, h, time, level, theme, hooked, backdrop, look, frames?.get(frameKey(scene,project.shape)),motion);
       composite(ctx, this.a, this.b, scene.transition, easeInOutCubic(local / fadeSeconds), w, h, theme);
     } else {
-      this.drawScene(ctx, scene, local, w, h, time, level, theme, hooked, backdrop, look);
+      this.drawScene(ctx, scene, local, w, h, time, level, theme, hooked, backdrop, look, frames?.get(frameKey(scene,project.shape)),motion);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;

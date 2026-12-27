@@ -1,3 +1,5 @@
+import {restoreCinema,type Cinema} from './explainer/cinema.ts';
+import { restoreArt, type StoryArt } from './storyArt.ts';
 import { restoreTimeline, type SceneTimeline } from './sceneTimeline.ts';
 import { restoreVisualDesign, type VisualDesign } from '../core/visualDesign.ts';
 import type { BrandThemeId, SafeZonePlatform } from './brandTheme.ts';
@@ -128,6 +130,8 @@ export type ShortProject = {
   visualId: string;
   // Explainer & frequency / breath timer specifics
   script: string;
+  storyArt?: StoryArt;
+  cinema?: Cinema;
   narrationId: string;
   sceneChimes: boolean;
   customToneHz: number;
@@ -1069,6 +1073,8 @@ export function restoreShortProject(input: unknown): ShortProject {
   if ((TEMPLATE_IDS as string[]).includes(String(v.template))) {
     base.template = v.template as ShortTemplateId;
   }
+  base.cinema = restoreCinema(v.cinema);
+  base.storyArt = restoreArt(v.storyArt);
   if (typeof v.script === 'string') base.script = v.script.slice(0, MAX_SCRIPT_LENGTH);
   if (['obsidian', 'cosmic', 'sanctuary'].includes(String(v.theme))) {
     base.theme = v.theme as BrandThemeId;

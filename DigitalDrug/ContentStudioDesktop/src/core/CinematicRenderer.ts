@@ -1,14 +1,18 @@
 import {
   AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, LinearMipmapLinearFilter,
   LineSegments, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Points, Scene,
-  ShaderMaterial, Vector2, WebGLRenderer, WebGLRenderTarget,
+  ShaderMaterial, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { ATTENTION_POINTS, energyBodyGeometry, type AttentionPoint } from './energyBody';
 import { visualColors, type CinematicId, type EnvironmentId, type VisualDesign } from './visualDesign';
 import vertexShader from './cinematic.glsl?raw';
 import finishShader from './cinematicFinish.glsl?raw';
 
+import { bodyChannels, flowTarget, type BodyFlow } from './bodyFlow';
+import { NumberOrbit, type OrbitCue } from './NumberOrbit';
 export type CinematicFrame = {
+  orbit?: OrbitCue;
+  flow?: BodyFlow;
   x: number; y: number; scale: number; pulse: number; focus: AttentionPoint;
 };
 
@@ -67,8 +71,10 @@ export class CinematicRenderer {
   private renderer: WebGLRenderer;
   private camera: PerspectiveCamera;
   private scene = new Scene();
+  private orbit?: NumberOrbit;
   private form = new Group();
   private field = new Group();
+  private channels?: Group;
   private markers: Points;
   private emission: WebGLRenderTarget;
   private screen = new Scene();
@@ -77,6 +83,8 @@ export class CinematicRenderer {
   private uniforms = {
     primary: { value: new Color() }, secondary: { value: new Color() }, highlight: { value: new Color() },
     clockTime: { value: 0 }, movement: { value: 1 }, depth: { value: 1 }, drive: { value: 0 },
+    flowLevel: { value: 0 }, region: { value: new Vector3() },
+    wavefront: { value: 0 }, digitColor: { value: new Color() },
     pixelScale: { value: 1 }, pulse: { value: 0 },
   };
 
@@ -94,18 +102,25 @@ export class CinematicRenderer {
     const markers = geometryFrom([0, 0, 0, 0, 0, 0]);
     this.markers = new Points(markers, new ShaderMaterial({
       uniforms: this.uniforms, transparent: true, depthWrite: false, depthTest: false,
-      vertexShader: `uniform float pulse, pixelScale, clockTime;
+      vertexShader: `uniform float pulse, pixelScale, clockTime, flowLevel;
+        uniform vec3 region;
+        varying float intensity;
         void main() {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-          gl_PointSize = pixelScale * (.35 + .105 * pulse + .026 * sin(clockTime * 1.4));
+          float hit = 1. - smoothstep(.01, .1, distance(position, region));
+          float activePulse = pulse * mix(1., hit, min(1., flowLevel*2.));
+          intensity = mix(1., .48 + .32*activePulse, min(1., flowLevel*2.));
+          gl_PointSize = pixelScale * (.35 + .105 * activePulse + .026 * sin(clockTime * 1.4))
+            * mix(1., .68 + .12*activePulse, min(1., flowLevel*2.));
         }`,
       fragmentShader: `uniform vec3 highlight;
+        varying float intensity;
         void main() {
           float r = length(gl_PointCoord - .5);
           float ring = exp(-150. * abs(r - .32));
           vec3 core = mix(vec3(1., .45, .08), highlight, exp(-12. * r));
           vec3 light = core * (1.5 * exp(-9. * r) + ring);
-          gl_FragColor = vec4(light, 1. - smoothstep(.25, .5, r));
+          gl_FragColor = vec4(light, intensity * (1. - smoothstep(.25, .5, r)));
         }`,
     }));
     this.markers.frustumCulled = false;
@@ -179,7 +194,26 @@ export class CinematicRenderer {
     const spin = this.id === 'cinematic-body' ? .08 * Math.sin(t * .18) : .041 * t;
     this.field.rotation.set(.062 * Math.cos(.34 * t) * motion, .1 * Math.sin(.23 * t) * motion, spin);
     this.form.rotation.y = .165 * Math.sin(t * .31) * motion;
-    const points = ATTENTION_POINTS[frame?.focus ?? 'none'];
+    const focus = frame?.focus ?? 'none';
+    const points = ATTENTION_POINTS[focus];
+    const flow = this.id === 'cinematic-body' ? frame?.flow : undefined;
+    const strength = flow?.level === 'radiant' ? 1 : flow?.level === 'soft' ? .46 : 0;
+    this.uniforms.flowLevel.value = strength;
+    if (strength && flow) {
+      if (!this.channels) {
+        this.channels = new Group();
+        const paths = bodyChannels(this.design.detail === 'light');
+        this.addLight(this.channels, paths.lines, 'CHANNEL', true);
+        this.addLight(this.channels, paths.points, 'CHANNEL', false);
+        this.form.add(this.channels);
+      }
+      const target = flowTarget(focus, flow.index);
+      if (target) this.uniforms.region.value.fromArray(target);
+      else this.uniforms.region.value.set(0, 5, 0);
+      this.uniforms.wavefront.value = flow.progress;
+      this.uniforms.digitColor.value.setHSL(.46 + (flow.digit ?? 0) * .034, .91, .57);
+    }
+    if (this.channels) this.channels.visible = !!strength;
     this.markers.visible = this.id === 'cinematic-body' && points.length > 0;
     if (this.markers.visible) {
       const attribute = this.markers.geometry.getAttribute('position');
@@ -191,6 +225,14 @@ export class CinematicRenderer {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.screen, this.flatCamera);
+    if (this.id === 'cinematic-body' && frame?.orbit) {
+      this.orbit ??= new NumberOrbit();
+      this.orbit.update(frame.orbit, t, frame.focus, this.form.rotation.y, frame.pulse);
+      this.renderer.autoClear = false;
+      this.renderer.clearDepth();
+      this.renderer.render(this.orbit.scene, this.camera);
+      this.renderer.autoClear = true;
+    }
     return this.canvas;
   }
 
@@ -203,6 +245,7 @@ export class CinematicRenderer {
         }
       });
     }
+    this.orbit?.dispose();
     this.emission.dispose();
     this.renderer.dispose();
   }

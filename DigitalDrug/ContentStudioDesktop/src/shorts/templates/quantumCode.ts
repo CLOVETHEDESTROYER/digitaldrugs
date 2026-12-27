@@ -1,3 +1,4 @@
+import {drawGuide} from './numberGuide.ts';
 import { BRAND_THEMES, drawShortsBrand, drawThemeBackdrop } from '../brandTheme.ts';
 import type { ShortProject } from '../model.ts';
 import { defaultQuantum, quantumPreset, type QuantumSettings, type QuantumTimeline } from '../quantum.ts';
@@ -64,6 +65,11 @@ export function renderQuantumCode(ctx: CanvasRenderingContext2D, w: number, h: n
       ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * .48, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
+  }
+  if(settings.guide==='guided'){
+    if(settings.visual==='body')drawBody(ctx,cx,h*.37,Math.min(h*.097,w*.145),settings.focus,color,time);
+    drawGuide(ctx,w,h,time,project,settings,timeline,color,settings.visual==='body');
+    ctx.restore();return;
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = theme.ink; ctx.font = `600 ${31 * scale}px ${theme.sansFont}`;

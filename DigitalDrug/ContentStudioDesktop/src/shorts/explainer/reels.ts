@@ -1,3 +1,6 @@
+import type { neutralFace } from './emotion.ts';
+import { portrait, type Acting } from './acting.ts';
+import { place, type Pose } from './depth.ts';
 import type { SpokenScene } from './sync.ts';
 import type { ExplainerScene } from './script.ts';
 import type { ShortProject } from '../model.ts';
@@ -9,6 +12,13 @@ export const looks = {
     'A little light|First, light a candle.',
     'The key|Find the key you have carried all along.',
     'A new beginning|Open the door to a new beginning.',
+  ],
+  storyteller: [
+    'Quiet storyteller',
+    'When did you last pause?',
+    'Arrive|Let your shoulders soften.',
+    'Breathe|Take a quiet moment for yourself.',
+    'Begin again|Carry this stillness into your day.',
   ],
   hours: [
     'Golden hours',
@@ -214,10 +224,17 @@ export function drawReel(
   t: number,
   level: number,
   bg?: HTMLCanvasElement,
+  planes?: { far: Pose; subject: Pose; near: Pose },
+  acting?: Acting,
+  face?: ReturnType<typeof neutralFace>,
 ) {
   const unit = Math.min(w / 540, h / 780),
     cx = w * (w < h ? 0.465 : 0.5);
   c.save();
+  if (planes) {
+    c.save();
+    place(c, planes.far, w, h);
+  }
   const sky = c.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, '#040612');
   sky.addColorStop(0.55, look === 'roofs' ? '#236583' : look === 'hours' ? '#382311' : '#191638');
@@ -237,6 +254,18 @@ export function drawReel(
       unit * (0.85 + 0.65 * Math.sin(i + t)),
       ivory + '94',
     );
+  if (planes) {
+    c.restore();
+    c.save();
+    place(c, planes.near, w, h);
+    for (let i = 0; i < 16; i++) {
+      const x = w * (i % 2 === 0 ? 0.025 + 0.22 * ((i * 0.618) % 1) : 0.975 - 0.22 * ((i * 0.618) % 1));
+      const y = h * (0.18 + 0.6 * ((i * 0.414) % 1) + 0.022 * Math.sin(t * 0.45 + i));
+      glow(c, x, y, unit * (6 + (i % 5) * 3), '#ffd68945');
+    }
+    c.restore();
+    place(c, planes.subject, w, h);
+  }
   c.translate(cx, h * 0.47);
   c.scale(unit, unit);
   c.textAlign = 'center';
@@ -254,7 +283,9 @@ export function drawReel(
       return;
     }
   }
-  if (look === 'hours') {
+  if (look === 'storyteller')
+    portrait(c, t, acting ?? { breathing: false, blinking: false, head: false, strength: 0 }, face);
+  else if (look === 'hours') {
     label(c, s.note, 0, -111, 87, 410);
     c.translate(0, 65);
     glow(c, 0, 0, 235, '#e79a304f');

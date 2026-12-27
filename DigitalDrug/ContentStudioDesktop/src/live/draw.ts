@@ -24,7 +24,12 @@ export function drawLive(canvas: HTMLCanvasElement, timeline: Timeline, span: Sp
       ctx.font = `${36 * scale}px Georgia,serif`;
       lines(ctx, options.timed.caption, w / 2, h * .79, w * .8, 44 * scale);
     }
-    if (options.session.beatInfo && options.active && !options.finished) drawBeatPopup(ctx, w, h, options.session.settings, options.session.ambientLevel, options.popupTime ?? time);
+    if (options.session.beatInfo && options.active && !options.finished) {
+      ctx.save();
+      if (block.quantum && !options.timed) ctx.translate(0, h * .56);
+      drawBeatPopup(ctx, w, h, options.session.settings, options.session.ambientLevel, options.popupTime ?? time);
+      ctx.restore();
+    }
     if (options.session.settings.branding) {
       drawBrand(ctx,w,h);
     }

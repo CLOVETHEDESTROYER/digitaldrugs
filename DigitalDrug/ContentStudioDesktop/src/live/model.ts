@@ -1,3 +1,4 @@
+import { QUANTUM_PRESETS, defaultQuantum, quantumSequence, restoreQuantum, validQuantumDigits, type QuantumSettings } from '../shorts/quantum.ts';
 import { chakraProgram, defaultChakraJourney, parseChakraJourney, type ChakraJourney } from './chakraJourney.ts';
 import { CHAKRAS, defaultNatureRotation, defaultChakraCues, defaultMantraSchedule, parseNatureRotation, parseChakraCues, parseMantraSchedule, type NatureRotation, type ChakraCues, type MantraSchedule } from './soundPlan.ts';
 import { DEFAULT_SETTINGS, restoreSettings, type Recording, type Settings } from '../core/model.ts';
@@ -14,7 +15,7 @@ export type MantraBlock = Base & { kind: 'mantra'; recordingId: string; repeats:
 export type BreathBlock = Base & { kind: 'breathing'; preset: Rhythm; cycles: number; inhale: number; hold: number; exhale: number; pause: number };
 export type ReflectionBlock = Base & { kind: 'reflection'; prompt: string; seconds: number };
 export type StoryBlock = Omit<MantraBlock, 'kind'> & { kind: 'story' };
-export type AmbientBlock = Base & { kind: 'ambient'; seconds: number };
+export type AmbientBlock = Base & { kind: 'ambient'; seconds: number; quantum?: QuantumSettings; rotateCodes?: boolean };
 export type ChakraBlock = Base & { kind: 'chakra'; seconds: number; journey: ChakraJourney; tones: ChakraCues };
 export type LiveBlock = MantraBlock | StoryBlock | BreathBlock | ReflectionBlock | AmbientBlock | ChakraBlock;
 export type LiveSession = { adaptive?: boolean; transition?: 'flow' | 'dissolve'; chakraJourney: ChakraJourney; natureRotation: NatureRotation; chakraCues: ChakraCues; mantraSchedule: MantraSchedule; schemaVersion: 1; name: string; loop: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; guides: boolean; layout: { right: number; bottom: number }; settings: Settings; blocks: LiveBlock[] };
@@ -25,6 +26,19 @@ export type LiveCommand = ({ type: 'play' | 'pause' | 'toggle' | 'restart' | 'ne
 export type LiveState = { renderScale?: number; visualStatus?: string; fps?: number; peaks?: [number, number]; chakra?: string; chakraStep?: number; nature?: string; nextNature?: string; natureChangeIn?: number; natureTransition?: boolean; chakraNextIn?: number; mantraNextIn?: number; controlRevision: number; status: 'closed' | 'preparing' | 'ready' | 'playing' | 'paused' | 'finished' | 'error'; time: number; duration: number; block: number; title: string; phase: string; countdown: number; cycle: number; pendingNext: boolean; narration: boolean; beatInfo: boolean; ambientLevel: number; message: string; loopCount: number };
 export const CLOSED_STATE: LiveState = { controlRevision: 0, status: 'closed', time: 0, duration: 0, block: 0, title: '', phase: 'Breathe naturally', countdown: 0, cycle: 0, pendingNext: false, narration: false, beatInfo: false, ambientLevel: 0.7, message: 'Prepare a session to open the clean output.', loopCount: 0 };
 const uid = () => crypto.randomUUID();
+export function practiceForCycle(block: AmbientBlock, cycle: number) {
+  const initial = block.quantum;
+  if (!initial || !block.rotateCodes) return initial;
+  const start = QUANTUM_PRESETS.findIndex(item => item.id === initial.presetId);
+  if (start < 0 || cycle % QUANTUM_PRESETS.length === 0) return initial;
+  const preset = QUANTUM_PRESETS[(start + cycle) % QUANTUM_PRESETS.length];
+  return { ...initial, presetId: preset.id, intention: preset.intention };
+}
+
+export function quantumBlock(): AmbientBlock {
+  return { id: uid(), kind: 'ambient', visual: 'cinematic-body', seconds: 180,
+    quantum: { ...defaultQuantum(), visual: 'cinematic-body', focus: 'chest' } };
+}
 export function newBlock(kind: LiveBlock['kind'], recordingId = 'abundance', visual = kind === 'breathing' ? 'zenwave-space-4' : DEFAULT_SETTINGS.visual): LiveBlock {
   if (kind === 'chakra') return { id: uid(), kind, visual, seconds: 1200, journey: chakraProgram(), tones: { enabled: true, atStart: true, interval: 120, volume: .2, sounds: CHAKRAS.map(c => c.id) } };
   if (kind === 'story') return { id: uid(), kind, recordingId, visual: 'three-emerald-spiral', repeats: 1, rest: 0 };
@@ -69,6 +83,16 @@ export function parseSession(input: unknown): LiveSession {
       return { ...base, kind: 'chakra', journey, tones, seconds };
     }
     if ((b.kind === 'mantra' || b.kind === 'story')) return { ...base, kind: b.kind, recordingId: text(b.recordingId, 120), repeats: number(b.repeats, 1, 20), rest: number(b.rest, 0, 60) };
+    if (b.kind === 'ambient' && b.quantum !== undefined) {
+      const quantum = restoreQuantum(b.quantum);
+      if (!validQuantumDigits(quantumSequence(quantum))) throw new Error('Enter 1–16 digits for the Quantum Codes block.');
+      const seconds = number(b.seconds, 30, 3600);
+      if (seconds % 30) throw new Error('Quantum Codes blocks use complete 30-second cycles.');
+      return { ...base, kind: 'ambient', seconds,
+        ...(b.rotateCodes === true && quantum.presetId !== 'custom' ? { rotateCodes: true } : {}),
+        visual: 'cinematic-body',
+        quantum: { ...quantum, floating: true, visual: 'cinematic-body', guide: 'guided', voice: 'off' } };
+    }
     if (b.kind === 'ambient') return { ...base, kind: 'ambient', seconds: number(b.seconds, 5, 3600) };
     if (b.kind === 'reflection') return { ...base, kind: 'reflection', prompt: text(b.prompt, 180), seconds: number(b.seconds, 5, 300) };
     if (b.kind !== 'breathing' || typeof b.preset !== 'string' || !Object.hasOwn(RHYTHMS, b.preset)) throw new Error('Unknown breathing pattern.');
@@ -90,7 +114,7 @@ export function parseSession(input: unknown): LiveSession {
 }
 export function blockTitle(block: LiveBlock, recordings: Recording[]) {
   if (block.kind === 'chakra') return block.journey.mode === 'guided' ? 'Guided Chakra Ritual' : block.journey.mode === 'focus' ? 'Chakra Focus · ' + CHAKRAS.find(c => c.id === block.journey.focus)!.title : 'Ambient Chakra Journey';
-  return block.kind === 'ambient' ? 'Ambient soundscape' : (block.kind === 'mantra' || block.kind === 'story') ? recordings.find(r => r.id === block.recordingId)?.title ?? 'Missing recording' : block.kind === 'reflection' ? 'Reflection' : RHYTHMS[block.preset].title;
+  return block.kind === 'ambient' ? (block.quantum ? (block.rotateCodes ? 'Rotate from ' : 'Quantum · ') + quantumSequence(block.quantum) : 'Ambient soundscape') : (block.kind === 'mantra' || block.kind === 'story') ? recordings.find(r => r.id === block.recordingId)?.title ?? 'Missing recording' : block.kind === 'reflection' ? 'Reflection' : RHYTHMS[block.preset].title;
 }
 export function compileTimeline(session: LiveSession, recordings: Recording[], lengths: Record<string, number>): Timeline {
   session = parseSession(session);

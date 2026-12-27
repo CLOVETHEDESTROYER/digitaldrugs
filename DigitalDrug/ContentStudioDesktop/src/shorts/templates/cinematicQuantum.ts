@@ -1,3 +1,4 @@
+import {drawGuide} from './numberGuide';
 import { restoreVisualDesign, visualColors } from '../../core/visualDesign';
 import { BRAND_THEMES, drawShortsBrand } from '../brandTheme';
 import type { ShortProject } from '../model';
@@ -72,13 +73,22 @@ export function quantumLayout(w: number, h: number, time: number, project: Short
   const unit = Math.min(w, h);
   const x = w * (wide ? .25 : .463);
   const y = h * (wide ? .45 : body ? .38 : .432);
-  const scale = h * (wide ? .307 : body ? .169 : .211);
-  return { frame: { x, y, scale, pulse, focus: settings.focus }, phase, cue, body, wide, portrait, unit, theme, color };
+  const needsRoom = settings.floating && (timeline.sequence.length > 10 || settings.focus === 'feet');
+  const bodyScale = needsRoom ? .151 : .169;
+  const scale = h * (wide ? .307 : body ? bodyScale : .211);
+  const digits = timeline.sequence.replace(/[^0-9]/g, '').slice(0,16);
+  const progress = cue ? (time - cue.start) / (cue.end - cue.start) : 0;
+  const orbit = body && settings.floating ? { digits, active: cue?.index, progress } : undefined;
+  const flow = body && settings.flow !== 'off' ? {
+    level: settings.flow, digit: cue && Number(digits[cue.index]), index: cue?.index, progress,
+  } : undefined;
+  return { time, frame: { x, y, scale, pulse, orbit, flow, focus: settings.focus }, phase, cue, body, wide, portrait, unit, theme, color };
 }
 
 export function drawQuantumOverlay(ctx: CanvasRenderingContext2D, w: number, h: number, project: ShortProject,
   settings: QuantumSettings, timeline: QuantumTimeline, layout: ReturnType<typeof quantumLayout>, shadeCenter: boolean) {
   const { frame: { x, y, scale }, phase, cue, body, wide, portrait, unit, theme, color } = layout;
+  if(settings.guide==='guided')return drawGuide(ctx,w,h,layout.time,project,settings,timeline,color,body,wide);
   const textX = wide ? .658 * w : x;
   const textWidth = w * (wide ? .375 : .76);
   const numberY = wide ? .432 * h : body ? .624 * h : y;

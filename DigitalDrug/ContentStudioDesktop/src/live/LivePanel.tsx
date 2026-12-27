@@ -14,7 +14,7 @@ import { AppHeader, type StudioMode } from '../components/AppHeader';
 import { formatTime, NATURE, type Recording, type Settings } from '../core/model';
 import { BlockEditor } from './BlockEditor';
 import { SessionQueue } from './SessionQueue';
-import { CLOSED_STATE, contentKey, newBlock, parseSession, starterSession, type LiveBlock, type LiveCommand, type LiveSession } from './model';
+import { CLOSED_STATE, contentKey, quantumBlock, newBlock, parseSession, starterSession, type LiveBlock, type LiveCommand, type LiveSession } from './model';
 
 function loadDraft() {
   try { const stored = localStorage.getItem('zenwave.live.v1'); if (stored) return parseSession(JSON.parse(stored)); } catch { /* A damaged draft does not prevent a new session. */ }
@@ -101,8 +101,8 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
       setError(problem instanceof Error ? problem.message : String(problem));
     }
   }
-  function add(kind: LiveBlock['kind']) {
-    const next = newBlock(kind, (kind === 'story' ? recordings.find(r => r.metadata) : recordings[0])?.id ?? 'abundance');
+  function add(kind: LiveBlock['kind'] | 'quantum') {
+    const next = kind === 'quantum' ? quantumBlock() : newBlock(kind, (kind === 'story' ? recordings.find(r => r.metadata) : recordings[0])?.id ?? 'abundance');
     try {
       const queued = convertChakraToQueue(session);
       setSession({ ...queued, ...(kind === 'story' ? { narration: true, mantraSchedule: { ...queued.mantraSchedule, mode: 'queue' as const } } : {}), blocks: [...queued.blocks, next] }); setSelected(next.id);
@@ -130,13 +130,13 @@ export default function LivePanel({ onModeChange }: { onModeChange: (mode: Studi
       <aside className="live-queue-pane"><div className="live-pane-heading"><h2>Session queue</h2><span>{session.blocks.length} / 30</span></div>
         <fieldset disabled={busy || running}><label className="live-field">Session name<input maxLength={100} value={session.name} onChange={event => setSession({ ...session, name: event.target.value })} /></label>
         <label className="check"><input type="checkbox" checked={session.loop} onChange={event => setSession({ ...session, loop: event.target.checked })} />Repeat the session</label>
-        <div className="add-blocks"><button onClick={() => add('chakra')} disabled={session.blocks.length >= 30}>+ Chakra</button><button onClick={() => add('ambient')} disabled={session.blocks.length >= 30}>+ Ambient</button><button onClick={() => add('story')} disabled={session.blocks.length >= 30 || !recordings.some(r => r.metadata)}>+ Story</button><button onClick={() => add('mantra')} disabled={session.blocks.length >= 30}>+ Mantra</button><button onClick={() => add('breathing')} disabled={session.blocks.length >= 30}>+ Breath</button><button onClick={() => add('reflection')} disabled={session.blocks.length >= 30}>+ Reflection</button></div></fieldset>
+        <div className="add-blocks"><button onClick={() => add('quantum')} disabled={session.blocks.length >= 30}>+ Quantum Codes</button><button onClick={() => add('chakra')} disabled={session.blocks.length >= 30}>+ Chakra</button><button onClick={() => add('ambient')} disabled={session.blocks.length >= 30}>+ Ambient</button><button onClick={() => add('story')} disabled={session.blocks.length >= 30 || !recordings.some(r => r.metadata)}>+ Story</button><button onClick={() => add('mantra')} disabled={session.blocks.length >= 30}>+ Mantra</button><button onClick={() => add('breathing')} disabled={session.blocks.length >= 30}>+ Breath</button><button onClick={() => add('reflection')} disabled={session.blocks.length >= 30}>+ Reflection</button></div></fieldset>
         <SessionQueue session={session} recordings={recordings} selected={block.id} active={prepared ? state.block : -1} disabled={busy || running} onSelect={setSelected} onChange={setSession} />
         <div className="session-files"><button onClick={save} disabled={!window.studio || busy}>Save session</button><button onClick={open} disabled={!window.studio || busy || running}>Open session</button><button disabled={busy || running} onClick={() => { const next = starterSession(); setSession(next); setSelected(next.blocks[0].id); }}>Use starter</button></div>
       </aside>
       <main className="live-workspace"><div className="live-heading"><div><h1>{session.name || 'Live session'}</h1><p>{prepared ? `${formatTime(state.duration)} per pass · ${session.loop ? 'repeats' : 'one pass'}` : 'A shared breath. A little space for intention.'}</p></div><span className={`live-indicator ${running ? 'is-running' : ''}`}>{running ? 'Playing' : busy ? 'Preparing' : prepared ? 'Ready' : 'Offline studio'}</span></div>
         <div className="live-monitor">{frame ? <img src={frame} alt="Preview of ZenWave Live Output" /> : <div className="live-empty"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="35"/><circle cx="50" cy="50" r="24"/></svg><strong>Your session starts here.</strong><p>Prepare the queue to open a clean portrait window for TikTok LIVE Studio.</p></div>}</div>
-        {block.kind === 'ambient' && <p className="live-note">{NATURE.find(item => item.id === session.settings.nature)?.title} · {session.settings.beat === 'off' ? 'Binaural off' : session.settings.beat + ' binaural'} · visual changes every {session.settings.rotation.interval / 60} minutes</p>}
+        {block.kind === 'ambient' && <p className="live-note">{NATURE.find(item => item.id === session.settings.nature)?.title} · {session.settings.beat === 'off' ? 'Binaural off' : session.settings.beat + ' binaural'} · {block.quantum ? 'Energy body · 3D numbers' : 'visual changes every ' + session.settings.rotation.interval / 60 + ' minutes'}</p>}
         {prepared && <p className="live-note sound-status" aria-label="LIVE sound status">Nature: {NATURE.find(n => n.id === state.nature)?.title ?? 'None'}{state.nextNature ? (state.natureTransition ? ' · crossfading to ' : ' · next: ') + NATURE.find(n => n.id === state.nextNature)?.title + (state.natureTransition ? '' : ' in ' + formatTime(state.natureChangeIn ?? 0)) : ''}{session.chakraCues.enabled && session.chakraJourney.mode !== 'guided' ? ' · Chakra cue in ' + formatTime(state.chakraNextIn ?? 0) : ''}{session.narration && !state.chakra && session.mantraSchedule.mode === 'interval' ? ' · Mantra in ' + formatTime(state.mantraNextIn ?? 0) : ''}</p>}
         {prepared && state.status === 'playing' && <div className="live-note" aria-label="LIVE output monitor">
           <strong>{state.fps ?? '…'} / 30 fps</strong>

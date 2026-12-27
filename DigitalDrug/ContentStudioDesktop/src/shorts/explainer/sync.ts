@@ -1,8 +1,9 @@
+import { analyzeVoice, type Track } from './voice.ts';
 import type { Recording } from '../../core/model.ts';
 import type { ExplainerScene } from './script.ts';
 
 type Span = { start: number; end: number };
-export type SpokenScene = ExplainerScene & { highlights?: Span[]; speech?: Span[] };
+export type SpokenScene = ExplainerScene & { voice?: Track; highlights?: Span[]; speech?: Span[] };
 const tokens = (value: string) => value.trim().split(/\s+/).filter(Boolean);
 const key = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
@@ -87,10 +88,11 @@ export function syncReel(
     cursor += row.length;
     return group;
   });
+  const track = { frames: analyzeVoice(channels, rate), exact: mode === 'Word timestamps', matched: !pauses };
   const timed: SpokenScene[] = scenes.map((s, i) => {
     const start = i ? rows[i][0].start : 0,
       end = rows[i + 1]?.[0].start ?? duration;
-    return { ...s, start, end, duration: end - start, highlights: rows[i], speech: pauses };
+    return { ...s, start, end, duration: end - start, highlights: rows[i], speech: pauses, voice: track };
   });
   return { mode, scenes: timed };
 }

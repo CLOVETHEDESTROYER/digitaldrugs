@@ -1,3 +1,7 @@
+import {CinemaPanel} from './CinemaPanel';
+import {cinematic} from './explainer/cinema';
+import { StoryArtPanel } from './StoryArtPanel';
+import { loadFrames } from './storyArt';
 import { looks, reelScript, reelLook, styledScript, type Look } from './explainer/reels';
 import { CINEMATIC_VISUALS, ENVIRONMENTS, restoreVisualDesign } from '../core/visualDesign';
 import { loadChakraFigure } from '../core/chakraFigure';
@@ -161,6 +165,17 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
   const narration = recordings.find(r => r.id === project.narrationId) ?? null;
   const isExplainer = project.template === 'explainer';
   const isQuantum = project.template === 'quantum-code';
+  const frameRef = useRef(new Map<string, HTMLImageElement>());
+  const [loadedArt,setLoadedArt] = useState<typeof project.storyArt>();
+  useEffect(()=>{
+    let live=true;
+    const previous = frameRef.current;
+    frameRef.current=new Map();
+    loadFrames(project.storyArt,previous).then(images=>{
+      if(live){frameRef.current=images;setLoadedArt(project.storyArt);if(!sourceRef.current)renderFrame(offsetRef.current);}
+    }).catch(e=>{if(live){setLoadedArt(project.storyArt);setError(e.message)}});
+    return ()=>{live=false};
+  },[project.storyArt]);
   const historical = isExplainer && project.historicalSource === 'gateway-55515';
   const validSequence = !isQuantum || validQuantumDigits(quantumSequence(project.quantum ?? defaultQuantum()));
   const [importingQuantumVoice, setImportingQuantumVoice] = useState(false);
@@ -212,6 +227,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     if (!canvas || !renderer) return;
     const out = renderer.render(atTime, audioRef.current, projectRef.current, recordingRef.current, {
       preview: true,
+      frames: frameRef.current,
       customImage: customImageRef.current,
     });
     canvas.getContext('2d', { alpha: false })?.drawImage(out, 0, 0);
@@ -315,7 +331,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     project.breathPace,
     project.breathCycles,
     project.template === 'sacred-short' ? recording?.id ?? '' : '',
-    isQuantum ? [project.quantum?.presetId, project.quantum?.customDigits, project.quantum?.intention, project.quantum?.voice, project.narrationId].join('/') : '',
+    isQuantum ? [project.quantum?.guide,project.quantum?.pace,project.quantum?.presetId, project.quantum?.customDigits, project.quantum?.intention, project.quantum?.voice, project.narrationId].join('/') : '',
     isExplainer ? [project.narrationId ? project.script : "", project.narrationId, project.sceneChimes, scenes.map(s => s.start.toFixed(2)).join(','), explainerTotal(scenes).toFixed(2)].join('/') : '',
     recordings.length,
   ].join('|');
@@ -448,6 +464,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
     let engine: ShortsRenderer | undefined;
     let id: string | undefined;
     try {
+      const storyImages = await loadFrames(targetProject.storyArt);
       if (usesRadiantFigure(targetProject)) await loadChakraFigure();
       const [width, height] = dimensions(targetProject.shape, targetProject.quality);
       const targetRec = recordings.find(r => r.id === targetProject.recordingId) ?? recordings[0] ?? null;
@@ -488,6 +505,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
         if (cancelledRef.current) break;
         const canvas = engine.render(frame / targetProject.fps, targetAudio, targetProject, targetRec, {
           preview: false,
+          frames: storyImages,
           customImage: customImageRef.current,
         });
         const blob = await new Promise<Blob>((resolve, reject) =>
@@ -751,7 +769,7 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                 stopPlayback();
                 const [title,hookText]=looks[key];
                 setProject({...optimizedPreset(cloneShortPreset('frequency-explainer')), id:crypto.randomUUID(),
-                  title,hookText,subtitle:'Illustrated reel',script:reelScript(key),fps:30,safeZone:'reels',
+                  title,hookText,subtitle:'Illustrated reel',script:reelScript(key),cinema:cinematic,fps:30,safeZone:'reels',
                   duration:key==='hours'?12:key==='gates'?20:15,ctaText:'',ctaSubtext:'',sceneChimes:false});
                 setExported(false);
                 setStatus('Edit scene headings and captions in Scene script');
@@ -797,6 +815,13 @@ export function ShortsPanel({ onModeChange }: { onModeChange: (mode: 'recording'
                   {Object.entries(looks).map(([id,[title]])=><option key={id} value={id}>{title}</option>)}
                 </select>
               </label>}
+              {!historical && reelLook(project.script) && <CinemaPanel value={project.cinema} change={v=>update("cinema",v)} scenes={scenes} disabled={exporting}/>}
+              {!historical && reelLook(project.script) && <StoryArtPanel
+                key={JSON.stringify([project.id,project.script,project.shape])}
+                art={project.storyArt} shape={project.shape} scenes={scenes}
+                disabled={exporting || (!!project.storyArt?.frames.length && loadedArt!==project.storyArt)}
+                frames={loadedArt===project.storyArt?frameRef.current:new Map()}
+                openKey={()=>setGeneratorOpen(true)} change={art=>update('storyArt',art)} />}
               {!historical && reelLook(project.script) && <p className="muted">Each &gt; line sets a heading, seconds and transition. {audioRef.current?.sync?.mode ?? 'Script timing'} · Narration sets scene lengths. Use the final scene for your call to action.</p>}
               <label className="live-field">
                 <span>Narration audio</span>

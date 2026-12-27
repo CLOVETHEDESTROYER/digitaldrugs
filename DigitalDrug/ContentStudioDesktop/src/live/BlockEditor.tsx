@@ -1,3 +1,4 @@
+import { QuantumBlockControls } from './QuantumBlockControls';
 import type { Recording } from '../core/model';
 import { VisualOptions } from '../components/VisualOptions';
 import { applyRhythm, RHYTHMS, type LiveBlock, type Rhythm } from './model';
@@ -25,7 +26,8 @@ export function BlockEditor({ block, recordings, disabled, rotating = false, onC
       <p className="live-note">Timed studio pacing · 6 seconds to settle in, complete cycles, then 4 seconds of natural breathing. Guide viewers with your microphone in LIVE Studio.</p>
       <p className="live-note">Breathe comfortably. Skip holds if uncomfortable. Stop and breathe normally if dizzy.</p>
     </>}
-    {block.kind === 'ambient' && <>
+    {block.kind === 'ambient' && block.quantum && <QuantumBlockControls block={block} value={block.quantum} onChange={onChange} />}
+    {block.kind === 'ambient' && !block.quantum && <>
       {numberField('Ambient duration (s)', block.seconds, 5, 3600, seconds => onChange({ ...block, seconds }))}
       <p className="live-note">Nature and binaural audio continue through repeated passes. Visuals follow the animation rotation settings.</p>
     </>}
@@ -33,6 +35,6 @@ export function BlockEditor({ block, recordings, disabled, rotating = false, onC
       <label className="live-field">Reflection prompt<textarea maxLength={180} rows={4} value={block.prompt} onChange={event => onChange({ ...block, prompt: event.target.value })} /></label>
       {numberField('Length (s)', block.seconds, 5, 300, seconds => onChange({ ...block, seconds }))}
     </>}
-    <label className="live-field">Block visual<select disabled={rotating} value={block.visual} onChange={event => onChange({ ...block, visual: event.target.value })}><VisualOptions /></select></label>
+    {!(block.kind === 'ambient' && block.quantum) && <label className="live-field">Block visual<select disabled={rotating} value={block.visual} onChange={event => onChange({ ...block, visual: event.target.value })}><VisualOptions /></select></label>}
   </fieldset>;
 }

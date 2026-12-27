@@ -149,7 +149,7 @@ export class ShortsRenderer {
     audio: PreparedAudio | null,
     project: ShortProject,
     recording: Recording | null,
-    options: { preview?: boolean; customImage?: HTMLImageElement | null } = {},
+    options: { frames?: Map<string,HTMLImageElement>; preview?: boolean; customImage?: HTMLImageElement | null } = {},
   ) {
     const w = this.width;
     const h = this.height;
@@ -211,7 +211,7 @@ export class ShortsRenderer {
     } else if (project.template === 'explainer') {
       if (this.parsed.script !== project.script) this.parsed = { script: project.script, scenes: parseExplainerScript(project.script) };
       const scenes = audio?.sync?.scenes ?? this.parsed.scenes;
-      this.explainerLayer.render(ctx, w, h, time, level, project, scenes, audio?.duration ?? explainerTotal(scenes), background);
+      this.explainerLayer.render(ctx, w, h, time, level, project, scenes, audio?.duration ?? explainerTotal(scenes), background, options.frames);
     } else if (recording) {
       this.sacredLayer.render(ctx, w, h, time, audio, recording, project, background);
     }

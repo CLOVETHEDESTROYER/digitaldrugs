@@ -174,12 +174,42 @@ function buildImageRequest(input) {
   if (!input || typeof input !== 'object') throw new Error('Invalid backdrop image request.');
   const topic = typeof input.topic === 'string' && input.topic.trim() ? input.topic.trim().slice(0, 200) : 'sacred cosmic meditation energy';
   const shape = input.shape === 'square' ? '1:1' : input.shape === 'landscape' ? '16:9' : '9:16';
-  const prompt = `Dark luxury vertical cosmic meditation background art for "${topic}". Deep obsidian and midnight indigo palette with subtle luminous gold and cyan ethereal nebula light. Minimalist, clean center composition with dark breathing room for typography. No text, no letters, no logos, no watermarks.`;
+  let prompt = `Dark luxury vertical cosmic meditation background art for "${topic}". Deep obsidian and midnight indigo palette with subtle luminous gold and cyan ethereal nebula light. Minimalist, clean center composition with dark breathing room for typography. No text, no letters, no logos, no watermarks.`;
+  const content = [];
+  if(['depth-mask','clean-plate','head-mask','closed-eyes','expression'].includes(input.kind)){
+    const ref=input.reference;
+    if(typeof ref!=='string'||ref.length>8000000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(ref)) throw Error('A JPEG scene is required.');
+    content.push({type:'image',mime_type:'image/jpeg',data:ref.split(',')[1]});
+    const emotions={hope:'a warm hopeful smile',reflect:'a reflective downward gaze',surprise:'surprised raised eyebrows and wide eyes',concern:'concern with knitted brows and slightly downturned lips',calm:'a serene relaxed expression with lowered eyelids'};
+    if(input.kind==='expression'&&!Object.hasOwn(emotions,input.emotion))throw Error('Choose a facial expression.');
+    prompt='Edit this exact image, preserving camera position, aspect ratio, framing and pixel alignment. No text or borders. '+(input.kind==='expression'
+      ? 'Change only the facial expression of the central subject to '+emotions[input.emotion]+'. Preserve identity, eye positions, head outline, posture, hairstyle and lighting.'
+      : input.kind==='head-mask'
+      ? 'Return ONLY a segmentation mask. Main person only. Color the full head including ears and hair above the chin pure white. Color the two visible eye shapes including eyelids solid red, without eyebrows. All other pixels solid black, including neck, shoulders, lower hair and background. No gradients, outlines or shading. Exact silhouettes.'
+      : input.kind==='closed-eyes'
+      ? 'Make one change only: gently close both eyes of the main person. Relaxed eyelids with subtle lash lines. Keep all other pixels unchanged, especially face position, expression, hair and lighting.'
+      : input.kind==='depth-mask'
+      ? 'Return ONLY a flat segmentation mask. Fill the main character or focal object, clothing and held items solid white (#FFFFFF). Fill separate nearest foreground framing objects along the edges solid red (#FF0000), if present. Everything else solid black (#000000). Exact silhouettes. No shading, outlines or detail.'
+      : 'Return a clean background plate. Remove the main character or focal object, held items, and nearest foreground framing objects. Inpaint only the gaps using surrounding scenery, matching original lighting, color and style. Leave all other details in place.');
+  } else if (input.kind === 'portrait' || input.kind === 'scene') {
+    const character = String(input.character || '').trim().slice(0,500);
+    if (!character) throw new Error('Describe the main character first.');
+    prompt = `Create one original illustration. Character: ${character}. Art direction: ${String(input.style || '').slice(0,250)}. No text, lettering, borders, watermarks or panels. `;
+    if (input.kind === 'portrait') {
+      prompt += 'Clear three-quarter portrait from head to knees against a plain background. Show facial features, hair, clothing and accessories clearly.';
+    } else {
+      const ref = input.reference;
+      if (typeof ref !== 'string' || ref.length > 8000000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(ref)) throw new Error('A valid character portrait is required.');
+      content.push({ type:'image', mime_type:'image/jpeg', data:ref.split(',')[1] });
+      prompt += `Use the supplied portrait as the identity reference. Preserve face, age, hair, skin tone, outfit and proportions. Follow the requested art direction even when its medium differs from the portrait. Change pose, expression and surroundings to tell this moment visually. Keep the character centered and the top and bottom quarters quiet for captions. Scene: ${String(input.scene || '').slice(0,400)}`;
+    }
+  }
+  content.push({type:'text',text:prompt});
   return {
     aspectRatio: shape,
     body: {
       model: 'gemini-nano-banana-2.1',
-      input: [{ type: 'user_input', content: [{ type: 'text', text: prompt }] }],
+      input: content,
       response_format: { type: 'image', aspect_ratio: shape, mime_type: 'image/jpeg' },
     },
   };
@@ -210,6 +240,7 @@ async function generateShortsImage(input) {
     signal: AbortSignal.timeout(90000),
     headers: {
       'Content-Type': 'application/json',
+      'Api-Revision': '2026-05-20',
       'x-goog-api-key': apiKey,
     },
     body: JSON.stringify(body),

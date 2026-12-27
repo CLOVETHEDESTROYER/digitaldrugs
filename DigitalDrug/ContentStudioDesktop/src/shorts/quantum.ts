@@ -1,4 +1,5 @@
 import { isCinematic, type CinematicId } from '../core/visualDesign.ts';
+import type { FlowLevel } from '../core/bodyFlow.ts';
 import type { AttentionPoint } from '../core/energyBody.ts';
 import type { Cue } from '../core/model.ts';
 import type { NarrationWord } from '../core/storyTimeline.ts';
@@ -20,7 +21,20 @@ export const QUANTUM_PRESETS = [
 export const QUANTUM_DURATIONS = [30, 45, 60] as const;
 export const BODY_FOCUS = ['none', 'head', 'shoulders', 'chest', 'hands', 'feet'] as const satisfies readonly AttentionPoint[];
 
+// Rounded up from the bundled guidance assets. Decoded duration remains authoritative.
+const clipSeconds: Record<string, number> = {
+  'calm-code':23, 'sleep-code':16, 'focus-code':21, 'love-code':10,
+  'abundance-code':10, 'boundary-code':24, 'spiritual-energy-code':21, 'grounding-code':11,
+};
+export function bundledFits(id:string,duration:number){
+  return (clipSeconds[id]??0)<=duration-12;
+}
+export const paces={slow:.95,steady:.72,brisk:.51};
 export type QuantumSettings = {
+  flow: FlowLevel;
+  floating: boolean;
+  guide:'classic'|'guided';
+  pace:keyof typeof paces;
   presetId: string;
   customDigits: string;
   intention: string;
@@ -34,7 +48,7 @@ export function quantumPreset(id: string) {
 }
 
 export function defaultQuantum(presetId = 'calm-code'): QuantumSettings {
-  return { presetId, customDigits: '', intention: quantumPreset(presetId)?.intention ?? 'Choose a simple intention.', visual: 'cinematic-tidal', focus: 'none', voice: 'off' };
+  return { presetId, flow: 'radiant', floating: true, guide:'guided', pace:'steady', customDigits: '', intention: quantumPreset(presetId)?.intention ?? 'Choose a simple intention.', visual: 'cinematic-tidal', focus: 'none', voice: 'off' };
 }
 
 export function validQuantumDigits(value: string) {
@@ -47,6 +61,10 @@ export function restoreQuantum(value: unknown): QuantumSettings {
   const presetId = item.presetId === 'custom' || quantumPreset(item.presetId ?? '') ? item.presetId! : 'calm-code';
   return {
     ...defaultQuantum(presetId),
+    flow: item.flow === 'soft' || item.flow === 'radiant' ? item.flow : 'off',
+    floating: item.floating === true,
+    guide:item.guide==='guided'?'guided':'classic',
+    pace:item.pace==='slow'||item.pace==='brisk'?item.pace:'steady',
     customDigits: typeof item.customDigits === 'string' ? item.customDigits.replace(/[^0-9 ]/g, '').slice(0, 31) : '',
     intention: typeof item.intention === 'string' ? item.intention.slice(0, 120) : defaultQuantum(presetId).intention,
     visual: item.visual === 'body' || isCinematic(item.visual) ? item.visual : 'ambient',
@@ -99,10 +117,16 @@ export function compileQuantum(project: Pick<ShortProject, 'duration' | 'quantum
   const phases: Phase[] = [{ kind: 'intention', start: 0, end: voiceStart, text: settings.intention.trim() || 'Choose a simple intention.' }];
   if (validQuantumDigits(sequence)) {
     const count = sequence.replace(/ /g, '').length;
-    const readingTime = Math.max(3, count * .62);
+    const guided=settings.guide==='guided';
+    const budget=practiceEnd-voiceStart;
+    const requested=Math.max(3,count*(paces[settings.pace]??paces.steady));
+    // Fit a complete response after the demonstration, even with long custom sequences.
+    const readingTime=guided?Math.min(requested,voice?budget-voice.duration:budget/2):Math.max(3,count*.62);
     const firstReading = voice?.duration ?? readingTime;
     if (firstReading > practiceEnd - voiceStart - 4) throw new Error('This voice clip is too long. Choose a longer short or a shorter narration clip.');
-    const rounds = 1 + Math.min(2, Math.floor((practiceEnd - voiceStart - firstReading - 4) / (readingTime + 5)));
+    const response=Math.max(4,readingTime);
+    const extra=Math.floor((budget-firstReading-response)/(readingTime+response+1));
+    const rounds = guided?1+Math.max(0,Math.min(4,extra)):1+Math.min(2,Math.floor((budget-firstReading-4)/(readingTime+5)));
     const pause = (practiceEnd - voiceStart - firstReading - (rounds - 1) * readingTime) / rounds;
     let start = voiceStart;
     for (let round = 0; round < rounds; round++) {
@@ -114,7 +138,17 @@ export function compileQuantum(project: Pick<ShortProject, 'duration' | 'quantum
       const end = start + length;
       phases.push({ kind: 'read', start, end, text: sequence, digits: cues.map(cue => ({ ...cue, start: start + cue.start, end: start + cue.end })) });
       const repeatEnd = round === rounds - 1 ? practiceEnd : end + pause;
-      phases.push({ kind: 'repeat', start: end, end: repeatEnd, text: 'Repeat at your own pace' });
+      if(guided){
+        const length=repeatEnd-end;
+        const pass=Math.min(readingTime,length);
+        const cycles=Math.max(1,Math.floor(length/pass));
+        const digits=Array.from({length:count*cycles},(_,i)=>{
+          const index=i%count;
+          const origin=end+Math.floor(i/count)*length/cycles+Math.max(0,(length/cycles-pass)/2);
+          return {index,start:origin+index*pass/count,end:Math.min(repeatEnd,origin+(index+1)*pass/count)};
+        });
+        phases.push({kind:'repeat',start:end,end:repeatEnd,text:'Your turn · '+sequence,digits});
+      }else phases.push({ kind: 'repeat', start: end, end: repeatEnd, text: 'Repeat at your own pace' });
       start = repeatEnd;
     }
   }
